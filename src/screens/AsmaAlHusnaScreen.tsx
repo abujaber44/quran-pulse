@@ -696,7 +696,7 @@ export default function AthkarScreen({ route }: any) {
           athkarLoading ? (
             <View style={styles.athkarLoadingBox}>
               <ActivityIndicator size="small" color={UI_COLORS.primary} />
-              <Text style={styles.athkarLoadingText}>Loading athkar...</Text>
+              <Text style={styles.athkarLoadingText}>{t.loadingAthkar}</Text>
             </View>
           ) : undefined
         }

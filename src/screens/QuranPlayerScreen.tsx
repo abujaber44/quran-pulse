@@ -78,7 +78,7 @@ export default function QuranPlayerScreen() {
   const arabicFontFamily = resolveArabicFontFamily(settings.arabicFontFamily);
 
   const showLoadError = () =>
-    showAlert({ title: 'Error', message: 'Failed to load audio', variant: 'danger' });
+    showAlert({ title: t.error, message: t.audioLoadFailed, variant: 'danger' });
   const player = useSurahPlaylist(showLoadError);
   const { surahId, status, play, showOnLockScreen } = player;
   const selectedSurah = useMemo(
@@ -177,7 +177,7 @@ export default function QuranPlayerScreen() {
         const message = error instanceof Error ? error.message : String(error);
         logAudioEvent('surah', 'load_error', message);
         console.error('Audio error:', error);
-        showAlert({ title: 'Error', message: 'Failed to load audio', variant: 'danger' });
+        showAlert({ title: t.error, message: t.audioLoadFailed, variant: 'danger' });
       }
     },
     [play, selectedReciter.id, showAlert],
@@ -295,7 +295,7 @@ export default function QuranPlayerScreen() {
     if (uri) {
       setDownloadedIds(await getDownloadedSurahIds(selectedReciter.id));
     } else {
-      showAlert({ title: 'Error', message: t.downloadFailed, variant: 'danger' });
+      showAlert({ title: t.error, message: t.downloadFailed, variant: 'danger' });
     }
   };
 
@@ -322,6 +322,8 @@ export default function QuranPlayerScreen() {
       </View>
       <TouchableOpacity
         onPress={() => void handleDownloadPress(item)}
+        accessibilityRole="button"
+        accessibilityLabel={downloadedIds.has(item.id) ? t.a11yRemoveDownload : t.a11yDownload}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         style={styles.downloadButton}
       >
@@ -426,7 +428,7 @@ export default function QuranPlayerScreen() {
               keyExtractor={(item) => item.id}
             />
             <TouchableOpacity onPress={() => setReciterModalVisible(false)}>
-              <Text style={styles.modalClose}>Close</Text>
+              <Text style={styles.modalClose}>{t.close}</Text>
             </TouchableOpacity>
           </View>
         </View>

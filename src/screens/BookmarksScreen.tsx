@@ -90,8 +90,8 @@ export default function BookmarksScreen({ route }: any) {
     } catch (error) {
       console.error('Failed to load bookmarks or surahs', error);
       showAlert({
-        title: 'Error',
-        message: 'Could not load bookmarks',
+        title: t.error,
+        message: t.bookmarksFailed,
         variant: 'danger',
       });
     } finally {
@@ -113,7 +113,7 @@ export default function BookmarksScreen({ route }: any) {
     const fullSurah = surahs.find(s => s.id === item.surahId);
     if (!fullSurah) {
       showAlert({
-        title: 'Error',
+        title: t.error,
         message: t.couldNotFindSurah,
         variant: 'danger',
       });

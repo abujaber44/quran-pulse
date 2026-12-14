@@ -226,8 +226,8 @@ export default function QuranMiraclesScreen() {
       const supported = await Linking.canOpenURL(url);
       if (!supported) {
         showAlert({
-          title: 'Invalid Link',
-          message: 'Unable to open this source URL on your device.',
+          title: t.invalidLink,
+          message: t.cannotOpenUrl,
           variant: 'danger',
         });
         return;
@@ -235,8 +235,8 @@ export default function QuranMiraclesScreen() {
       await Linking.openURL(url);
     } catch {
       showAlert({
-        title: 'Error',
-        message: 'Could not open source link. Please try again.',
+        title: t.error,
+        message: t.cannotOpenLink,
         variant: 'danger',
       });
     }
@@ -247,8 +247,8 @@ export default function QuranMiraclesScreen() {
       const parsed = parseAyahRef(ref);
       if (!parsed) {
         showAlert({
-          title: 'Unsupported Reference',
-          message: `Could not parse ayah reference: ${ref}`,
+          title: t.unsupportedReference,
+          message: `${t.badReference} ${ref}`,
           variant: 'danger',
         });
         return;
@@ -257,8 +257,8 @@ export default function QuranMiraclesScreen() {
       const targetSurah = surahs.find((surah) => Number(surah.id) === parsed.surahId);
       if (!targetSurah) {
         showAlert({
-          title: 'Surah Not Ready',
-          message: 'Surah metadata is still loading. Please try again in a moment.',
+          title: t.surahNotReady,
+          message: t.surahStillLoading,
           variant: 'info',
         });
         return;

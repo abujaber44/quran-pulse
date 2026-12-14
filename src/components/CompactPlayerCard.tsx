@@ -1,6 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Slider from '@react-native-community/slider';
+import { useLanguage } from '../i18n';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 
 type CompactPlayerCardProps = {
@@ -50,12 +51,13 @@ export default function CompactPlayerCard({
   layout = 'floating',
   variant = 'full',
 }: CompactPlayerCardProps) {
+  const { t } = useLanguage();
   if (variant === 'mini') {
     return (
       <View style={[styles.playerContainer, layout === 'inline' ? styles.inlineContainer : styles.floatingContainer]}>
         <View style={[styles.playerCard, styles.miniCard, isDark && styles.darkPlayerCard]}>
           <View style={styles.miniRow}>
-            <TouchableOpacity style={styles.playButtonMini} onPress={onTogglePlay}>
+            <TouchableOpacity style={styles.playButtonMini} onPress={onTogglePlay} accessibilityRole="button" accessibilityLabel={isPlaying ? t.a11yPause : t.a11yPlay}>
               {isBusy ? (
                 <ActivityIndicator size="small" color={UI_COLORS.white} />
               ) : (
@@ -99,7 +101,7 @@ export default function CompactPlayerCard({
             </View>
           </View>
           {onClose ? (
-            <TouchableOpacity style={[styles.closeButton, isDark && styles.darkCloseButton]} onPress={onClose}>
+            <TouchableOpacity style={[styles.closeButton, isDark && styles.darkCloseButton]} onPress={onClose} accessibilityRole="button" accessibilityLabel={t.close}>
               <Text style={[styles.closeIcon, isDark && styles.darkCloseIcon]}>×</Text>
             </TouchableOpacity>
           ) : null}
@@ -121,11 +123,12 @@ export default function CompactPlayerCard({
             <TouchableOpacity
               style={[styles.iconButton, disablePrev && styles.iconButtonDisabled]}
               onPress={onPrev}
+              accessibilityRole="button" accessibilityLabel={t.a11yPrevious}
               disabled={disablePrev}
             >
               <Text style={[styles.iconLabel, disablePrev && styles.iconLabelDisabled]}>⏮</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.playButton} onPress={onTogglePlay}>
+            <TouchableOpacity style={styles.playButton} onPress={onTogglePlay} accessibilityRole="button" accessibilityLabel={isPlaying ? t.a11yPause : t.a11yPlay}>
               {isBusy ? (
                 <ActivityIndicator size="small" color={UI_COLORS.white} />
               ) : (
@@ -135,6 +138,7 @@ export default function CompactPlayerCard({
             <TouchableOpacity
               style={[styles.iconButton, disableNext && styles.iconButtonDisabled]}
               onPress={onNext}
+              accessibilityRole="button" accessibilityLabel={t.a11yNext}
               disabled={disableNext}
             >
               <Text style={[styles.iconLabel, disableNext && styles.iconLabelDisabled]}>⏭</Text>

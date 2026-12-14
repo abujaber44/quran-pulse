@@ -229,8 +229,8 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
     const handlePress = () => {
       if (!targetSurah) {
         showAlert({
-          title: 'Error',
-          message: 'Could not load the selected surah.',
+          title: t.error,
+          message: t.surahLoadFailed,
           variant: 'danger',
         });
         return;

@@ -363,16 +363,16 @@ export default function CalendarScreen() {
         AsyncStorage.setItem(cacheKey, JSON.stringify(days)).catch(() => {});
       } else {
         showAlert({
-          title: 'Error',
-          message: 'Failed to load Islamic calendar',
+          title: t.error,
+          message: t.calendarFailed,
           variant: 'danger',
         });
       }
     } catch (error) {
       console.error('API error:', error);
       showAlert({
-        title: 'Network Error',
-        message: 'Please check your connection',
+        title: t.networkError,
+        message: t.checkConnection,
         variant: 'danger',
       });
     } finally {

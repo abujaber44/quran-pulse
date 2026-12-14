@@ -264,14 +264,13 @@ export default function PrayerTimesScreen({ navigation }: any) {
     exactAlarmPromptShownRef.current = true;
 
     showAlert({
-      title: 'Enable Exact Athan Timing',
-      message:
-        'To keep Athan alerts exactly on time, allow "Alarms & reminders" for Quran Pulse in Android settings.',
+      title: t.exactTimingTitle,
+      message: t.exactTimingMessage,
       variant: 'info',
       buttons: [
-        { text: 'Not now', role: 'cancel' },
+        { text: t.notNow, role: 'cancel' },
         {
-          text: 'Open Settings',
+          text: t.openSettings,
           onPress: () => {
             void openExactAlarmSettings().finally(() => {
               setTimeout(() => {
@@ -334,8 +333,8 @@ export default function PrayerTimesScreen({ navigation }: any) {
     });
     if (status !== 'granted') {
       showAlert({
-        title: 'Permission required',
-        message: 'Please enable notifications for Athan alerts',
+        title: t.permissionRequired,
+        message: t.enableAthanNotifications,
         variant: 'info',
       });
     }
@@ -352,8 +351,8 @@ export default function PrayerTimesScreen({ navigation }: any) {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
         showAlert({
-          title: 'Permission denied',
-          message: 'Location permission is required to auto-detect city.',
+          title: t.permissionDenied,
+          message: t.locationPermissionNeeded,
           variant: 'info',
         });
         setFetchingLocation(false);
@@ -382,8 +381,8 @@ export default function PrayerTimesScreen({ navigation }: any) {
       }
     } catch (err) {
       showAlert({
-        title: 'Location Error',
-        message: 'Could not detect location. Please enter city manually.',
+        title: t.locationError,
+        message: t.locationFailed,
         variant: 'danger',
       });
     } finally {
@@ -452,8 +451,8 @@ export default function PrayerTimesScreen({ navigation }: any) {
       setPrayerScheduleWindow([]);
       setScheduleFromCache(false);
       showAlert({
-        title: 'Network Error',
-        message: 'Unable to fetch prayer times. Please check your internet connection.',
+        title: t.networkError,
+        message: t.prayerTimesFailed,
         variant: 'danger',
       });
     } finally {
@@ -502,8 +501,8 @@ export default function PrayerTimesScreen({ navigation }: any) {
     const trimmed = searchInput.trim();
     if (trimmed.length < 3) {
       showAlert({
-        title: 'Invalid Input',
-        message: 'Please enter at least 3 characters or select from suggestions.',
+        title: t.invalidInput,
+        message: t.cityTooShort,
         variant: 'danger',
       });
       return;
