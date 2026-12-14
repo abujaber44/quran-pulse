@@ -16,6 +16,7 @@ import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 import { getAiInsight, type ChatMessage } from '../services/aiService';
 import { aiErrorMessage } from '../services/aiConsent';
 import { useLanguage } from '../i18n';
+import ReportAiButton from './ReportAiButton';
 
 interface MiracleContext {
   title: string;
@@ -109,6 +110,7 @@ export default function AskMiracleModal({ visible, onClose, miracle }: AskMiracl
       <Text style={[styles.bubbleText, item.role === 'user' && styles.userBubbleText]}>
         {item.content}
       </Text>
+      {item.role === 'assistant' && <ReportAiButton feature="miracle" content={item.content} />}
     </View>
   ), []);
 

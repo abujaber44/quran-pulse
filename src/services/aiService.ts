@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { requireAiConsent } from './aiConsent';
+import { sanitizeQuizQuestions } from '../utils/aiVerseText';
 
 const AI_API_BASE = process.env.EXPO_PUBLIC_AI_API_URL ?? 'http://localhost:3000';
 
@@ -160,7 +161,7 @@ export async function getMemorizationQuiz(
   }
 
   const data = (await response.json()) as { questions: QuizQuestion[] };
-  return data.questions;
+  return sanitizeQuizQuestions(data.questions, bookmarks);
 }
 
 export async function getAiInsight(

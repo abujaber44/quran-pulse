@@ -26,6 +26,7 @@ import GlassBackground from '../components/GlassBackground';
 import ScreenIntroTile from '../components/ScreenIntroTile';
 import CompactPlayerCard from '../components/CompactPlayerCard';
 import { getAiInsight } from '../services/aiService';
+import ReportAiButton from '../components/ReportAiButton';
 import { aiErrorMessage } from '../services/aiConsent';
 import { useLanguage } from '../i18n';
 
@@ -617,7 +618,10 @@ export default function AthkarScreen({ route }: any) {
           {aiExplainLoading ? (
             <ActivityIndicator size="small" color={UI_COLORS.accent} style={{ marginTop: 8 }} />
           ) : (
-            <Text style={[styles.aiExplainContent]}>{aiExplainText}</Text>
+            <>
+              <Text style={[styles.aiExplainContent]}>{aiExplainText}</Text>
+              <ReportAiButton feature="athkar" content={aiExplainText} light />
+            </>
           )}
         </View>
       ) : null}

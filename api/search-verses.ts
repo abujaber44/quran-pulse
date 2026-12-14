@@ -1,5 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { guard, text as clip } from './_lib/guard.js';
+import { arabicVerse, englishVerse } from './_lib/quran.js';
 
 const client = new Anthropic();
 
@@ -10,10 +12,10 @@ CRITICAL RULES:
 - Only return REAL verses with accurate surah IDs (1-114) and ayah numbers
 - Never fabricate or guess verse references
 - Return the response as a raw JSON array (no markdown, no code blocks)
-- Each item must have: surahId (number), surahName (string), ayahNumber (number), verseKey (string like "2:255"), translation (brief English translation), relevance (1-2 sentence explanation of why this verse is relevant)
+- Each item must have: surahId (number), surahName (string), ayahNumber (number), verseKey (string like "2:255"), relevance (1-2 sentence explanation of why this verse is relevant)
 
 Example response format:
-[{"surahId":2,"surahName":"Al-Baqarah","ayahNumber":255,"verseKey":"2:255","translation":"Allah - there is no deity except Him, the Ever-Living, the Sustainer of existence...","relevance":"Known as Ayat al-Kursi, this verse emphasizes Allah's supreme power and sovereignty."}]`,
+[{"surahId":2,"surahName":"Al-Baqarah","ayahNumber":255,"verseKey":"2:255","relevance":"Known as Ayat al-Kursi, this verse emphasizes Allah's supreme power and sovereignty."}]`,
 
   ar: `أنت محرك بحث في القرآن الكريم. بناءً على استفسار مفاهيمي، أرجع 5-10 آيات قرآنية ذات صلة كمصفوفة JSON.
 
@@ -21,36 +23,18 @@ Example response format:
 - أرجع فقط آيات حقيقية بأرقام سور دقيقة (1-114) وأرقام آيات صحيحة
 - لا تختلق أو تخمن مراجع الآيات
 - أرجع الاستجابة كمصفوفة JSON خام (بدون markdown أو كتل كود)
-- كل عنصر يجب أن يحتوي: surahId (رقم)، surahName (اسم السورة بالعربية)، ayahNumber (رقم)، verseKey (مثل "2:255")، translation (ترجمة/نص الآية بالعربية)، relevance (جملة أو اثنتان بالعربية توضح سبب صلة هذه الآية)
+- كل عنصر يجب أن يحتوي: surahId (رقم)، surahName (اسم السورة بالعربية)، ayahNumber (رقم)، verseKey (مثل "2:255")، relevance (جملة أو اثنتان بالعربية توضح سبب صلة هذه الآية)
 
 مثال:
-[{"surahId":2,"surahName":"البقرة","ayahNumber":255,"verseKey":"2:255","translation":"اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ...","relevance":"تُعرف بآية الكرسي، وتؤكد على قدرة الله المطلقة وسيادته."}]`,
+[{"surahId":2,"surahName":"البقرة","ayahNumber":255,"verseKey":"2:255","relevance":"تُعرف بآية الكرسي، وتؤكد على قدرة الله المطلقة وسيادته."}]`,
 };
 
-const ipRequestCounts = new Map<string, { count: number; resetAt: number }>();
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const entry = ipRequestCounts.get(ip);
-  if (!entry || now > entry.resetAt) {
-    ipRequestCounts.set(ip, { count: 1, resetAt: now + 60_000 });
-    return false;
-  }
-  entry.count++;
-  return entry.count > 10;
-}
-
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
+  if (!guard(req, res, 'search-verses', 10)) return;
 
-  const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0] ?? 'unknown';
-  if (isRateLimited(ip)) {
-    return res.status(429).json({ error: 'Too many requests. Please try again later.' });
-  }
-
-  const { query, lang } = req.body as { query?: string; lang?: string };
+  const body = req.body as Record<string, unknown>;
+  const { lang } = body;
+  const query = clip(body.query, 200);
   if (!query || query.trim().length < 2) {
     return res.status(400).json({ error: 'Query must be at least 2 characters' });
   }
@@ -104,7 +88,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         typeof r.verseKey === 'string',
     );
 
-    return res.status(200).json({ results: validated });
+    // Installed apps show `translation`, so fill it with published verse text
+    const verseText = lang === 'ar' ? arabicVerse : englishVerse;
+    const withText = await Promise.all(
+      validated.slice(0, 10).map(async (r: any) => {
+        const verseKey = `${r.surahId}:${r.ayahNumber}`;
+        const translation = await verseText(verseKey).catch(() => null);
+        return translation ? { ...r, verseKey, translation } : null;
+      }),
+    );
+
+    return res.status(200).json({ results: withText.filter(Boolean) });
   } catch (error) {
     console.error('Search error:', error);
     return res.status(500).json({ error: 'Search failed. Please try again.' });

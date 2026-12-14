@@ -23,6 +23,7 @@ import {
 } from '../services/memorizationService';
 import { fetchSurahs, fetchAyahs, fetchJuzs } from '../services/quranApi';
 import { useLanguage } from '../i18n';
+import ReportAiButton from './ReportAiButton';
 import { useSettings } from '../context/SettingsContext';
 import { resolveArabicFontFamily } from '../theme/fonts';
 
@@ -424,6 +425,11 @@ export default function MemorizationQuizModal({
                     );
                   })}
                 </View>
+
+                <ReportAiButton
+                  feature="quiz"
+                  content={[currentQuestion.prompt, currentQuestion.ayahText, ...currentQuestion.options].join('\n')}
+                />
 
                 {state === 'feedback' && (
                   <View style={styles.feedbackWrap}>

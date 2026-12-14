@@ -1,5 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { guard, textList } from './_lib/guard.js';
+import { arabicVerse } from './_lib/quran.js';
 
 const client = new Anthropic();
 
@@ -11,7 +13,6 @@ Return a raw JSON object (no markdown, no code blocks) with:
 - surahName (string)
 - ayahNumber (number)
 - verseKey (string like "2:255")
-- arabicText (the verse in Arabic)
 - translation (brief English translation)
 - reason (1-2 sentences explaining why this ayah was chosen for them today)
 
@@ -24,7 +25,6 @@ Pick REAL verses only. Be thoughtful — connect the ayah to their reading patte
 - surahName (اسم السورة بالعربية)
 - ayahNumber (رقم)
 - verseKey (مثل "2:255")
-- arabicText (الآية بالعربية)
 - translation (ترجمة/معنى مختصر بالعربية)
 - reason (جملة أو اثنتان بالعربية توضح سبب اختيار هذه الآية لهم اليوم)
 
@@ -32,28 +32,25 @@ Pick REAL verses only. Be thoughtful — connect the ayah to their reading patte
 };
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
+  if (!guard(req, res, 'daily-ayah', 10)) return;
 
-  const { recentSurahs, bookmarkTags, today, lang } = req.body as {
-    recentSurahs?: string[];
-    bookmarkTags?: string[];
-    today?: string;
-    lang?: string;
-  };
+  const body = req.body as Record<string, unknown>;
+  const { lang } = body;
+  const recentSurahs = textList(body.recentSurahs, 5, 60);
+  const bookmarkTags = textList(body.bookmarkTags, 5, 60);
+  const today = typeof body.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : undefined;
 
   const resolvedLang = lang === 'ar' ? 'ar' : 'en';
 
   let userContext = `Today's date: ${today ?? new Date().toISOString().split('T')[0]}\n`;
 
-  if (recentSurahs && recentSurahs.length > 0) {
+  if (recentSurahs.length > 0) {
     userContext += `Recently read surahs: ${recentSurahs.join(', ')}\n`;
   } else {
     userContext += `This user is new — they haven't read any surahs yet. Pick a welcoming, foundational verse.\n`;
   }
 
-  if (bookmarkTags && bookmarkTags.length > 0) {
+  if (bookmarkTags.length > 0) {
     userContext += `Bookmarked themes: ${bookmarkTags.join(', ')}\n`;
   }
 
@@ -80,7 +77,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(500).json({ error: 'Invalid response from AI' });
     }
 
-    return res.status(200).json({ ayah: result });
+    // Installed apps show arabicText directly, so it has to be the real verse
+    result.verseKey = `${Number(result.surahId)}:${Number(result.ayahNumber)}`;
+    const arabicText = await arabicVerse(result.verseKey);
+    if (!arabicText) {
+      return res.status(500).json({ error: 'Invalid response from AI' });
+    }
+
+    return res.status(200).json({ ayah: { ...result, arabicText } });
   } catch (error) {
     console.error('Daily ayah error:', error);
     return res.status(500).json({ error: 'Failed to generate daily ayah' });

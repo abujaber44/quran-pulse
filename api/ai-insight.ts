@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { chatHistory, guard, text, textList } from './_lib/guard.js';
 
 const client = new Anthropic();
 
@@ -64,28 +65,8 @@ const PROMPTS: Record<string, Record<string, string>> = {
   },
 };
 
-const ipRequestCounts = new Map<string, { count: number; resetAt: number }>();
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const entry = ipRequestCounts.get(ip);
-  if (!entry || now > entry.resetAt) {
-    ipRequestCounts.set(ip, { count: 1, resetAt: now + 60_000 });
-    return false;
-  }
-  entry.count++;
-  return entry.count > 15;
-}
-
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
-
-  const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0] ?? 'unknown';
-  if (isRateLimited(ip)) {
-    return res.status(429).json({ error: 'Too many requests. Please try again later.' });
-  }
+  if (!guard(req, res, 'ai-insight', 15)) return;
 
   const { type, context, lang } = req.body as { type?: string; context?: Record<string, any>; lang?: string };
 
@@ -98,25 +79,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   let userMessage = '';
 
   if (type === 'miracle') {
-    userMessage = `Miracle: "${context.title}"
-Category: ${context.category}
-Summary: ${context.summary}
-Detail: ${context.detail}
-Referenced Ayahs: ${(context.ayahRefs as string[])?.join(', ') ?? 'None'}`;
+    userMessage = `Miracle: "${text(context.title, 200)}"
+Category: ${text(context.category, 60)}
+Summary: ${text(context.summary, 1000)}
+Detail: ${text(context.detail, 4000)}
+Referenced Ayahs: ${textList(context.ayahRefs, 20, 12).join(', ') || 'None'}`;
+
+    // Follow-up questions used to be ignored, so every chip repeated the first answer
+    const followUp = text(context.followUpQuestion, 600);
+    if (followUp) {
+      const earlier = chatHistory(context.priorMessages)
+        .map((m) => `${m.role}: ${m.content.slice(0, 1500)}`)
+        .join('\n');
+      userMessage += `\n\nEarlier conversation:\n${earlier}\n\nAnswer this follow-up question: ${followUp}`;
+    }
   } else if (type === 'hadith') {
-    userMessage = `Arabic: ${context.arabic}
-English Translation: ${context.english}
-Source: ${context.source}`;
+    userMessage = `Arabic: ${text(context.arabic, 4000)}
+English Translation: ${text(context.english, 4000)}
+Source: ${text(context.source, 200)}`;
   } else if (type === 'share') {
-    userMessage = `Verse: ${context.verseKey} (${context.surahName})
-Arabic: ${context.arabicText}
-Translation: ${context.translation}
-Intention: ${context.intention || 'none — write a single reflection sentence'}`;
+    userMessage = `Verse: ${text(context.verseKey, 8)} (${text(context.surahName, 60)})
+Arabic: ${text(context.arabicText, 5000)}
+Translation: ${text(context.translation, 5000)}
+Intention: ${text(context.intention, 40) || 'none — write a single reflection sentence'}`;
   } else if (type === 'athkar') {
-    userMessage = `Title: ${context.title}
-Arabic Text: ${context.text}
-Repetitions: ${context.repetitions}
-${context.fadl ? `Known Benefit: ${context.fadl}` : ''}`;
+    userMessage = `Title: ${text(context.title, 200)}
+Arabic Text: ${text(context.text, 5000)}
+Repetitions: ${text(context.repetitions, 20)}
+${context.fadl ? `Known Benefit: ${text(context.fadl, 1000)}` : ''}`;
   }
 
   try {

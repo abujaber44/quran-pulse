@@ -16,6 +16,7 @@ import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 import { askAboutAyah, type ChatMessage } from '../services/aiService';
 import { aiErrorMessage } from '../services/aiConsent';
 import { useLanguage } from '../i18n';
+import ReportAiButton from './ReportAiButton';
 
 interface AskAyahModalProps {
   visible: boolean;
@@ -97,6 +98,7 @@ export default function AskAyahModal({
       <Text style={[styles.bubbleText, item.role === 'user' && styles.userBubbleText]}>
         {item.content}
       </Text>
+      {item.role === 'assistant' && <ReportAiButton feature="ask-ayah" content={item.content} />}
     </View>
   ), []);
 

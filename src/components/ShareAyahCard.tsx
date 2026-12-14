@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { UI_COLORS, UI_RADII } from '../theme/ui';
 import { useLanguage } from '../i18n';
 import { fetchShareNote, type ShareIntention } from '../services/aiService';
+import ReportAiButton from './ReportAiButton';
 import { aiErrorMessage } from '../services/aiConsent';
 
 interface ShareAyahCardProps {
@@ -273,6 +274,8 @@ export default function ShareAyahCard({
           </TouchableOpacity>
         </View>
       )}
+
+      {aiNote ? <ReportAiButton feature="share-note" content={aiNote} /> : null}
 
       {noteError ? <Text style={styles.errorText}>{noteError}</Text> : null}
 

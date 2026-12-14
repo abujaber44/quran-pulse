@@ -16,6 +16,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchSurahs } from '../services/quranApi';
 import { getBookmarks } from '../services/bookmarkService';
 import { fetchDailyPersonalizedAyah, type DailyAyah } from '../services/aiService';
+import { hydrateDailyAyah } from '../services/aiVerses';
+import ReportAiButton from '../components/ReportAiButton';
 import { hasAiConsent, subscribeAiConsent } from '../services/aiConsent';
 import {
   getKhatmah,
@@ -294,7 +296,8 @@ export default function LandingScreen() {
       if (cached) {
         const parsed = JSON.parse(cached) as { date: string; lang?: string; ayah: DailyAyah };
         if (parsed.date === today) {
-          setDailyAyah(parsed.ayah);
+          // Older versions cached the model's own Arabic, so hydrate this too
+          setDailyAyah(await hydrateDailyAyah(parsed.ayah));
           if (parsed.lang === lang) return;
         }
       }
@@ -308,7 +311,8 @@ export default function LandingScreen() {
         const recentSurahs = Object.keys(progressData.surahsRead).slice(0, 5);
         const bookmarkTags = [...new Set(bookmarks.map(b => b.surahName))].slice(0, 5);
 
-        const ayah = await fetchDailyPersonalizedAyah(recentSurahs, bookmarkTags, lang);
+        const reply = await fetchDailyPersonalizedAyah(recentSurahs, bookmarkTags, lang);
+        const ayah = reply ? await hydrateDailyAyah(reply) : null;
         if (ayah) {
           setDailyAyah(ayah);
           await AsyncStorage.setItem(cacheKey, JSON.stringify({ date: today, lang, ayah }));
@@ -392,7 +396,10 @@ export default function LandingScreen() {
                     <Text style={styles.dailyAyahBadge}>{t.selectedForYou}</Text>
                   </View>
                   {dailyAyahExpanded && (
-                    <Text style={styles.dailyAyahReason}>✦ {dailyAyah.reason}</Text>
+                    <>
+                      <Text style={styles.dailyAyahReason}>✦ {dailyAyah.reason}</Text>
+                      <ReportAiButton feature="daily-ayah" content={`${dailyAyah.verseKey}: ${dailyAyah.reason}`} light />
+                    </>
                   )}
                 </TouchableOpacity>
                 <TouchableOpacity
