@@ -1,6 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
-const MAX_BODY_CHARS = 60_000;
+// Installed apps send every memorized ayah with a quiz request, so this is generous.
+// Each handler cuts what it actually passes on.
+const MAX_BODY_CHARS = 1_000_000;
 
 // Per server instance, so this slows abuse down but does not stop it
 const counts = new Map<string, { count: number; resetAt: number }>();
