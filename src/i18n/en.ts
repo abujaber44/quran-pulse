@@ -516,6 +516,8 @@ export default {
   athanAlarmDenied: 'Alarms are turned off for Quran Pulse, so the athan is sent as a notification. Turn on Alarms in the app settings.',
   athanAlarmOn: 'Alarm On',
   athanAlarmOff: 'Alarm Off',
+  fullAthanPlaying: 'Playing the athan',
+  fullAthanStop: 'Stop',
   actionTranslation: 'Translation',
   actionTafsir: 'Tafseer',
   actionWords: 'Words',

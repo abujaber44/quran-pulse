@@ -32,6 +32,7 @@ import PrayerTimesScreen from './src/screens/PrayerTimesScreen';
 import BookmarksScreen from './src/screens/BookmarksScreen';
 import QuranPlayerScreen from './src/screens/QuranPlayerScreen';
 import CalendarScreen from './src/screens/CalendarScreen';
+import FullAthanBar from './src/components/FullAthanBar';
 import AthanDiagnosticsScreen from './src/screens/AthanDiagnosticsScreen';
 import QiblaCompassScreen from './src/screens/QiblaCompassScreen';
 import QuranMiraclesScreen from './src/screens/QuranMiraclesScreen';
@@ -308,6 +309,7 @@ export default function App() {
             />
             </Stack.Navigator>
           </NavigationContainer>
+          <FullAthanBar />
         </AudioProvider>
       </ThemedAlertProvider>
     </SettingsProvider>

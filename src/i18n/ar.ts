@@ -516,6 +516,8 @@ export default {
   athanAlarmDenied: 'المنبّهات متوقفة لتطبيق Quran Pulse، لذلك يُرسل الأذان كإشعار. فعّل المنبّهات من إعدادات التطبيق.',
   athanAlarmOn: 'المنبّه مفعّل',
   athanAlarmOff: 'المنبّه متوقف',
+  fullAthanPlaying: 'يُرفع الأذان الآن',
+  fullAthanStop: 'إيقاف',
   actionTranslation: 'الترجمة',
   actionTafsir: 'التفسير',
   actionWords: 'الكلمات',

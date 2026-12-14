@@ -3,6 +3,8 @@ import type * as Notifications from 'expo-notifications';
 import { navigationRef, navigateWhenReady } from '../navigation/navigationRef';
 import { fetchSurahs } from './quranApi';
 import type { Surah } from '../types';
+import { isWithinFullAthanWindow } from '../utils/athanNotifications';
+import { playFullAthan } from './fullAthanService';
 
 // Routes a tapped notification to the screen it is about, based on the
 // `data` payload attached at each scheduling site:
@@ -50,6 +52,14 @@ export function handleNotificationResponse(
 
   const source = typeof data.source === 'string' ? data.source : '';
   const targetScreen = typeof data.targetScreen === 'string' ? data.targetScreen : '';
+
+  // 'athan-test' is the diagnostics button, so this can be tried at any time
+  if (
+    (source === 'athan' || source === 'athan-test') &&
+    isWithinFullAthanWindow(response.notification.date, Date.now())
+  ) {
+    playFullAthan().catch((error) => console.warn('Full athan failed to play:', error));
+  }
 
   if (source === 'friday-kahf') {
     void openKahf();
