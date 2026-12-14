@@ -4,6 +4,20 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { refreshAthanSchedule, scheduleAthan } from './athanScheduler';
 
 jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }), { virtual: true });
+jest.mock('./athanAlarmService', () => {
+  const alarms: Date[] = [];
+  const state = { ring: false, limit: Infinity };
+  return {
+    alarms,
+    state,
+    shouldRingAthanAsAlarm: jest.fn(async () => state.ring),
+    cancelAthanAlarms: jest.fn(async () => void (alarms.length = 0)),
+    scheduleAthanAlarm: jest.fn(async (date: Date) => {
+      if (alarms.length >= state.limit) throw new Error('maximumLimitReached');
+      alarms.push(date);
+    }),
+  };
+});
 jest.mock('./prayerCountdownService', () => ({ schedulePrePrayerReminders: jest.fn() }));
 jest.mock('./islamicEventsService', () => ({ getHijriToday: jest.fn(), getHijriMonthName: jest.fn() }));
 jest.mock('@react-native-async-storage/async-storage', () => {
@@ -30,11 +44,18 @@ jest.mock('expo-notifications', () => {
 });
 
 const scheduled = (Notifications as unknown as { scheduled: Map<string, any> }).scheduled;
+const alarmMock = jest.requireMock('./athanAlarmService') as {
+  alarms: Date[];
+  state: { ring: boolean; limit: number };
+};
 const athanIds = () => [...scheduled.keys()].filter((id) => id.startsWith('athan-prayer-'));
 
 beforeEach(async () => {
   jest.useFakeTimers({ now: new Date(2026, 11, 14, 0, 30), doNotFake: ['nextTick', 'setImmediate'] });
   scheduled.clear();
+  alarmMock.alarms.length = 0;
+  alarmMock.state.ring = false;
+  alarmMock.state.limit = Infinity;
   await AsyncStorage.removeItem('prayer_city');
   await AsyncStorage.removeItem('prayer_athan_prefs');
 });
@@ -74,5 +95,35 @@ describe('athan scheduler', () => {
     await refreshAthanSchedule();
     await scheduleAthan([{ name: 'Fajr', enabled: false }], []);
     expect(athanIds()).toHaveLength(0);
+  });
+
+  it('uses notifications and no alarms unless the user asks for alarms', async () => {
+    await chooseCity();
+    await refreshAthanSchedule();
+    expect(alarmMock.alarms).toHaveLength(0);
+    expect(athanIds()).toHaveLength(5 * 7);
+  });
+
+  it('rings alarms instead of notifications, and goes back when switched off', async () => {
+    await chooseCity();
+    await refreshAthanSchedule();
+    alarmMock.state.ring = true;
+    await refreshAthanSchedule();
+    expect(alarmMock.alarms).toHaveLength(5 * 7);
+    expect(athanIds()).toHaveLength(0);
+
+    alarmMock.state.ring = false;
+    await refreshAthanSchedule();
+    expect(alarmMock.alarms).toHaveLength(0);
+    expect(athanIds()).toHaveLength(5 * 7);
+  });
+
+  it('sends a notification for any athan that gets no alarm', async () => {
+    await chooseCity();
+    alarmMock.state.ring = true;
+    alarmMock.state.limit = 10;
+    await refreshAthanSchedule();
+    expect(alarmMock.alarms).toHaveLength(10);
+    expect(athanIds()).toHaveLength(5 * 7 - 10);
   });
 });

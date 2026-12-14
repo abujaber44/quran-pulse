@@ -26,7 +26,7 @@ import {
 } from '../utils/athanNotifications';
 import { getAthanDebugTrace, type AthanDebugTrace } from '../services/prayerTimesService';
 import { athanContent } from '../services/athanScheduler';
-import { scheduleAthanAlarmTest } from '../services/athanAlarmService';
+import { countAthanAlarms, scheduleAthanAlarm, shouldRingAthanAsAlarm } from '../services/athanAlarmService';
 
 type Prayer = {
   name: string;
@@ -257,16 +257,6 @@ const formatDateExact = (date: Date | null): string => {
 
 const TEST_DELAY_SECONDS = 15;
 
-type SoundTest = 'default' | 'ordinary' | 'real' | 'other';
-const SOUND_TEST_LABELS: Record<SoundTest, string> = {
-  default: 'A: iPhone default sound',
-  ordinary: 'B: Athan, not time sensitive',
-  real: 'C: Athan, as at prayer time',
-  other: 'D: Athan, different file and format',
-};
-const IOS_SOUND_TESTS: SoundTest[] = ['default', 'ordinary', 'real', 'other'];
-const ANDROID_SOUND_TESTS: SoundTest[] = ['real'];
-
 export default function AthanDiagnosticsScreen({ route }: any) {
   // Opened via the hidden Settings long-press with no params — fall back to
   // the saved prayer city. The prayers list (enabled flags) is only used for
@@ -419,24 +409,24 @@ export default function AthanDiagnosticsScreen({ route }: any) {
   // Fires a notification through the real athan channel a few seconds from
   // now, so channel sound can be verified immediately after installing a
   // build instead of waiting for the next prayer time.
-  // Each variant changes one thing, to find which one iOS stays silent for
-  const testAthanSound = useCallback(async (variant: SoundTest = 'real') => {
+  const testAthanSound = useCallback(async () => {
     try {
+      // Test whatever a real athan would do with the current setting
+      if (await shouldRingAthanAsAlarm()) {
+        await scheduleAthanAlarm(new Date(Date.now() + TEST_DELAY_SECONDS * 1000), 'Athan alarm test', ATHAN_IOS_SOUND);
+        setSoundTestStatus(`Lock your phone now. The alarm rings in ${TEST_DELAY_SECONDS} seconds.`);
+        return;
+      }
       setSoundTestStatus('Scheduling test notification...');
-      // Same content as a real athan. A different title and source keep a
-      // schedule refresh from cancelling it before it fires.
-      const content: Notifications.NotificationContentInput = {
-        ...athanContent('Test'),
-        title: `Athan Sound Test: ${SOUND_TEST_LABELS[variant]}`,
-        data: { source: 'athan-test' },
-      };
-      if (variant === 'default') content.sound = true;
-      if (variant === 'default' || variant === 'ordinary') delete content.interruptionLevel;
-      if (variant === 'other') content.sound = 'athan_test.wav';
-
       await Notifications.scheduleNotificationAsync({
-        identifier: `athan-sound-test-${variant}`,
-        content,
+        identifier: 'athan-sound-test',
+        // Same content as a real athan. A different title and source keep a
+        // schedule refresh from cancelling it before it fires.
+        content: {
+          ...athanContent('Test'),
+          title: 'Athan Sound Test',
+          data: { source: 'athan-test' },
+        },
         trigger:
           Platform.OS === 'android'
             ? {
@@ -449,26 +439,12 @@ export default function AthanDiagnosticsScreen({ route }: any) {
                 seconds: TEST_DELAY_SECONDS,
               },
       });
-      setSoundTestStatus(`Lock your phone now. "${SOUND_TEST_LABELS[variant]}" arrives in ${TEST_DELAY_SECONDS} seconds.`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      setSoundTestStatus(`Test failed to schedule: ${message}`);
-    }
-  }, []);
-
-  const testAthanAlarm = useCallback(async () => {
-    try {
-      const result = await scheduleAthanAlarmTest(TEST_DELAY_SECONDS, 'Athan alarm test', ATHAN_IOS_SOUND);
       setSoundTestStatus(
-        result === 'scheduled'
-          ? `Lock your phone now. The alarm rings in ${TEST_DELAY_SECONDS} seconds.`
-          : result === 'denied'
-            ? 'Alarms are not allowed. Turn them on in Settings > Quran Pulse.'
-            : 'Alarms need iOS 26.1 or later.',
+        `Lock your phone now. The athan should sound in ${TEST_DELAY_SECONDS} seconds.`
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      setSoundTestStatus(`Alarm test failed: ${message}`);
+      setSoundTestStatus(`Test failed to schedule: ${message}`);
     }
   }, []);
 
@@ -485,6 +461,7 @@ export default function AthanDiagnosticsScreen({ route }: any) {
           <Text style={styles.statusTitle}>Current Context</Text>
           <Text style={styles.statusText}>City: {city}</Text>
           <Text style={styles.statusText}>Athan schedules found: {scheduledAthans.length}</Text>
+          {Platform.OS === 'ios' ? <Text style={styles.statusText}>Athan alarms waiting: {countAthanAlarms()}</Text> : null}
           <Text style={styles.statusText}>
             Exact alarm: {exactAlarmEnabled === null ? 'Unknown' : exactAlarmEnabled ? 'Granted' : 'Denied'}
           </Text>
@@ -514,18 +491,9 @@ export default function AthanDiagnosticsScreen({ route }: any) {
               iPhone setting “Sounds” for Quran Pulse: {iosSoundAllowed ? 'on' : 'OFF — turn it on in Settings > Notifications'}
             </Text>
           ) : null}
-          {(Platform.OS === 'ios' ? IOS_SOUND_TESTS : ANDROID_SOUND_TESTS).map((variant) => (
-            <TouchableOpacity key={variant} style={styles.soundTestButton} onPress={() => void testAthanSound(variant)}>
-              <Text style={styles.refreshButtonText}>
-                {SOUND_TEST_LABELS[variant]} ({TEST_DELAY_SECONDS}s)
-              </Text>
-            </TouchableOpacity>
-          ))}
-          {Platform.OS === 'ios' ? (
-            <TouchableOpacity style={styles.soundTestButton} onPress={() => void testAthanAlarm()}>
-              <Text style={styles.refreshButtonText}>E: Athan as an alarm ({TEST_DELAY_SECONDS}s)</Text>
-            </TouchableOpacity>
-          ) : null}
+          <TouchableOpacity style={styles.soundTestButton} onPress={() => void testAthanSound()}>
+            <Text style={styles.refreshButtonText}>Test Athan Sound ({TEST_DELAY_SECONDS}s)</Text>
+          </TouchableOpacity>
           {soundTestStatus ? <Text style={styles.statusHint}>{soundTestStatus}</Text> : null}
         </View>
 

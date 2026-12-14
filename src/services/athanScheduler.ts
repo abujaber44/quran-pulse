@@ -15,6 +15,11 @@ import {
   STALE_ATHAN_CHANNEL_IDS,
   buildAthanNotificationId,
 } from '../utils/athanNotifications';
+import {
+  cancelAthanAlarms,
+  scheduleAthanAlarm,
+  shouldRingAthanAsAlarm,
+} from './athanAlarmService';
 import { schedulePrePrayerReminders } from './prayerCountdownService';
 import {
   PRAYER_NAMES,
@@ -182,9 +187,12 @@ async function replaceAthanNotifications(
   };
 
   try {
+    // Both kinds, whichever is in use now, so switching never leaves a double athan
     await cancelAthanNotifications();
+    await cancelAthanAlarms().catch((error) => console.warn('Failed to cancel athan alarms:', error));
     if (days.length === 0 || isStale()) return;
 
+    const asAlarm = await shouldRingAthanAsAlarm();
     const now = new Date();
     for (const prayer of prayers) {
       if (!prayer.enabled) continue;
@@ -199,6 +207,18 @@ async function replaceAthanNotifications(
         trace.attempted += 1;
         try {
           const content = athanContent(prayer.name);
+
+          if (asAlarm) {
+            try {
+              await scheduleAthanAlarm(date, content.title as string, ATHAN_IOS_SOUND);
+              trace.succeeded += 1;
+              continue;
+            } catch (error) {
+              // iOS limits how many alarms an app may hold. A notification is
+              // better than no athan.
+              console.warn(`No alarm for ${prayer.name}, sending a notification:`, error);
+            }
+          }
 
           await Notifications.scheduleNotificationAsync({
             identifier: buildAthanNotificationId(prayer.name, date),

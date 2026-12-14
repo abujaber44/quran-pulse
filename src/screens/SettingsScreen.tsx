@@ -20,6 +20,14 @@ import ScreenIntroTile from '../components/ScreenIntroTile';
 import { useLanguage } from '../i18n';
 import { getReminderSettings, saveReminderSettings, type ReminderSettings } from '../services/dailyReminderService';
 import { getKahfReminderSettings, saveKahfReminderSettings, type KahfReminderSettings } from '../services/fridayKahfService';
+import {
+  getAthanAlarmPermission,
+  isAthanAlarmEnabled,
+  isAthanAlarmSupported,
+  requestAthanAlarmPermission,
+  setAthanAlarmEnabled,
+} from '../services/athanAlarmService';
+import { refreshAthanSchedule } from '../services/athanScheduler';
 import { hasAiConsent, requestAiConsent, setAiConsent, subscribeAiConsent, PRIVACY_POLICY_URL } from '../services/aiConsent';
 
 const FONT_MIN = 24;
@@ -49,6 +57,35 @@ export default function SettingsScreen({ navigation }: any) {
   // Turning it on shows the same disclosure as everywhere else
   const toggleAi = (enabled: boolean) => {
     void (enabled ? requestAiConsent(lang) : setAiConsent(false));
+  };
+
+  const alarmSupported = isAthanAlarmSupported();
+  const [athanAlarm, setAthanAlarm] = useState(false);
+  useEffect(() => {
+    isAthanAlarmEnabled().then(setAthanAlarm);
+  }, []);
+
+  const toggleAthanAlarm = async (enabled: boolean) => {
+    try {
+      if (enabled && (await requestAthanAlarmPermission()) !== 'authorized') {
+        showAlert({
+          title: t.athanAlarm,
+          message: t.athanAlarmDenied,
+          variant: 'info',
+          buttons: [
+            { text: t.openAppSettings, onPress: openAppSettings },
+            { text: t.cancel, role: 'cancel' },
+          ],
+        });
+        return;
+      }
+      setAthanAlarm(enabled);
+      await setAthanAlarmEnabled(enabled);
+      await refreshAthanSchedule();
+    } catch (error) {
+      console.warn('Failed to change the athan alarm setting:', error);
+      showAlert({ title: t.athanAlarm, message: t.athanAlarmDenied, variant: 'info' });
+    }
   };
 
   useEffect(() => {
@@ -338,6 +375,28 @@ export default function SettingsScreen({ navigation }: any) {
             Range: {PAUSE_MIN}-{PAUSE_MAX} seconds
           </Text>
         </View>
+
+        {/* Athan as alarm: iOS 26.1+ only */}
+        {alarmSupported && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>{t.athanAlarm}</Text>
+            <Text style={styles.helperText}>{t.athanAlarmDesc}</Text>
+            <View style={styles.reminderRow}>
+              <Switch
+                value={athanAlarm}
+                onValueChange={toggleAthanAlarm}
+                trackColor={{ false: '#ccc', true: '#27ae60' }}
+                thumbColor={athanAlarm ? '#fff' : '#f4f3f4'}
+              />
+              <Text style={[styles.reminderStatus]}>
+                {athanAlarm ? t.athanAlarmOn : t.athanAlarmOff}
+              </Text>
+            </View>
+            {athanAlarm && getAthanAlarmPermission() !== 'authorized' && (
+              <Text style={styles.helperText}>{t.athanAlarmDenied}</Text>
+            )}
+          </View>
+        )}
 
         {/* Daily Reminder */}
         <View style={styles.section}>
