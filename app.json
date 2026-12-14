@@ -12,7 +12,8 @@
         "com.apple.developer.usernotifications.time-sensitive": true
       },
       "infoPlist": {
-        "UIViewControllerBasedStatusBarAppearance": true
+        "UIViewControllerBasedStatusBarAppearance": true,
+        "NSAlarmKitUsageDescription": "Quran Pulse uses alarms to sound the athan at prayer times."
       },
       "userInterfaceStyle": "light",
       "privacyManifests": {

@@ -18,6 +18,7 @@ import {
 } from '../services/exactAlarmService';
 import {
   ATHAN_CHANNEL_ID,
+  ATHAN_IOS_SOUND,
   ATHAN_NOTIFICATION_ID_PREFIX,
   ATHAN_SCHEDULE_WINDOW_DAYS,
   ATHAN_NOTIFICATION_TITLE_PREFIX,
@@ -25,6 +26,7 @@ import {
 } from '../utils/athanNotifications';
 import { getAthanDebugTrace, type AthanDebugTrace } from '../services/prayerTimesService';
 import { athanContent } from '../services/athanScheduler';
+import { scheduleAthanAlarmTest } from '../services/athanAlarmService';
 
 type Prayer = {
   name: string;
@@ -454,6 +456,22 @@ export default function AthanDiagnosticsScreen({ route }: any) {
     }
   }, []);
 
+  const testAthanAlarm = useCallback(async () => {
+    try {
+      const result = await scheduleAthanAlarmTest(TEST_DELAY_SECONDS, 'Athan alarm test', ATHAN_IOS_SOUND);
+      setSoundTestStatus(
+        result === 'scheduled'
+          ? `Lock your phone now. The alarm rings in ${TEST_DELAY_SECONDS} seconds.`
+          : result === 'denied'
+            ? 'Alarms are not allowed. Turn them on in Settings > Quran Pulse.'
+            : 'Alarms need iOS 26.1 or later.',
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setSoundTestStatus(`Alarm test failed: ${message}`);
+    }
+  }, []);
+
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -503,6 +521,11 @@ export default function AthanDiagnosticsScreen({ route }: any) {
               </Text>
             </TouchableOpacity>
           ))}
+          {Platform.OS === 'ios' ? (
+            <TouchableOpacity style={styles.soundTestButton} onPress={() => void testAthanAlarm()}>
+              <Text style={styles.refreshButtonText}>E: Athan as an alarm ({TEST_DELAY_SECONDS}s)</Text>
+            </TouchableOpacity>
+          ) : null}
           {soundTestStatus ? <Text style={styles.statusHint}>{soundTestStatus}</Text> : null}
         </View>
 
