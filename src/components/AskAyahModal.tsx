@@ -153,7 +153,7 @@ export default function AskAyahModal({
                     <ActivityIndicator size="small" color={UI_COLORS.primary} />
                     <Text style={styles.loadingText}>{t.thinking}</Text>
                   </View>
-                ) : null
+                ) : undefined
               }
             />
           )}

@@ -461,7 +461,7 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
                     </TouchableOpacity>
                   ))}
                 </View>
-              ) : null
+              ) : undefined
             }
             ListEmptyComponent={
               !isSearching && !searchError && surahNameMatches.length === 0 ? (
@@ -470,7 +470,7 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
                     ? t.minCharsSearch
                     : t.noVersesFound}
                 </Text>
-              ) : null
+              ) : undefined
             }
           />
         ) : browseMode === 'juz' ? (
@@ -534,7 +534,7 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
                     ))}
                   </View>
                 </View>
-              ) : null
+              ) : undefined
             }
           />
         )}

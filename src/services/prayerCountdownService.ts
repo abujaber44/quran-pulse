@@ -1,9 +1,7 @@
 import * as Notifications from 'expo-notifications';
-import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
 const COUNTDOWN_CHANNEL_ID = 'prayer-countdown-v1';
-const COUNTDOWN_NOTIFICATION_ID = 'prayer-countdown-active';
 const REMINDER_PREFIX = 'prayer-reminder-30m-';
 const COUNTDOWN_MINUTES = 30;
 
@@ -80,33 +78,4 @@ export async function schedulePrePrayerReminders(prayers: PrayerTime[]): Promise
       },
     });
   }
-}
-
-const COUNTDOWN_TASK_NAME = 'PRAYER_COUNTDOWN_UPDATE';
-
-TaskManager.defineTask(COUNTDOWN_TASK_NAME, async () => {
-  await Notifications.dismissNotificationAsync(COUNTDOWN_NOTIFICATION_ID).catch(() => {});
-});
-
-export async function startCountdown(prayerName: string, prayerTimeMs: number): Promise<void> {
-  if (Platform.OS !== 'android') return;
-
-  const now = Date.now();
-  const remainingMs = prayerTimeMs - now;
-  if (remainingMs <= 0) return;
-
-  const remainingMin = Math.ceil(remainingMs / 60000);
-
-  await Notifications.scheduleNotificationAsync({
-    identifier: COUNTDOWN_NOTIFICATION_ID,
-    content: {
-      title: `🕌 ${prayerName}`,
-      body: `${prayerName} in ${remainingMin} minute${remainingMin !== 1 ? 's' : ''} — prepare for prayer`,
-      priority: Notifications.AndroidNotificationPriority.LOW,
-      sticky: true,
-      data: { source: 'pre-prayer' },
-      ...(Platform.OS === 'android' ? { channelId: COUNTDOWN_CHANNEL_ID } : {}),
-    },
-    trigger: null,
-  });
 }

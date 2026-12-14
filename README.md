@@ -250,6 +250,28 @@ Expected Athkar JSON shape:
 - Vercel serverless functions for secure API proxying (API keys never in the app)
 - i18n system with full Arabic/English support via LanguageContext
 
+### 🔧 Building
+
+Needs Node 22.13+, 24.3+ or 26+ (Expo SDK 58 does not support odd releases such as 25).
+
+The `ios/` and `android/` folders are generated from `app.json`, the config plugins in `plugins/` and the local modules in `modules/`. Don't edit them by hand: the next prebuild overwrites them.
+
+```bash
+npm ci
+npx expo prebuild --clean
+npm run ios      # or: npm run android
+```
+
+To install on your own iPhone, add your signing team to `.env` before running prebuild:
+
+```
+APPLE_TEAM_ID=XXXXXXXXXX
+# Only for a free Apple ID: drops the time-sensitive notification entitlement
+IOS_PERSONAL_TEAM=1
+```
+
+---
+
 ### 🙏 Dua
 May Allah accept this effort as sincere for His sake, make it a means of guidance and closeness to Him for all who use it, and grant us all the ability to live by the Quran. Ameen.
 

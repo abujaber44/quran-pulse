@@ -1,4 +1,5 @@
-import { NativeModules, Platform } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
+import { Platform } from 'react-native';
 
 type ExactAlarmNativeModule = {
   canScheduleExactAlarms?: () => Promise<boolean> | boolean;
@@ -6,7 +7,8 @@ type ExactAlarmNativeModule = {
   isIgnoringBatteryOptimizations?: () => Promise<boolean> | boolean;
 };
 
-const nativeModule = NativeModules.ExactAlarmModule as ExactAlarmNativeModule | undefined;
+// Lives in modules/exact-alarm (Android only)
+const nativeModule = requireOptionalNativeModule<ExactAlarmNativeModule>('ExactAlarmModule');
 
 const toBoolean = (value: unknown): boolean => value === true;
 
