@@ -29,6 +29,7 @@ import {
 import { getReviewSchedule, getDueVerseKeys } from '../services/memorizationService';
 import { refreshDailyReminder, scheduleStreakProtection } from '../services/dailyReminderService';
 import { refreshFridayKahfReminder } from '../services/fridayKahfService';
+import { refreshAthanSchedule } from '../services/athanScheduler';
 import { getRamadanStatus, countdownTo, type RamadanStatus } from '../services/ramadanService';
 import { getHijriToday, getHijriMonthName } from '../services/islamicEventsService';
 import NextPrayerHero from '../components/NextPrayerHero';
@@ -275,6 +276,7 @@ export default function LandingScreen() {
   // Rotate the next week of reminder content and arm streak protection
   useEffect(() => {
     refreshDailyReminder(lang).catch(() => {});
+    void refreshAthanSchedule();
     refreshFridayKahfReminder(lang).catch(() => {});
     getReadingStreak()
       .then((s) => scheduleStreakProtection(s, lang))
