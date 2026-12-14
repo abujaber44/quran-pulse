@@ -89,7 +89,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     scope?: { type?: string; surahCount?: number };
   };
   const { lang, scope } = body;
-  const bookmarks = Array.isArray(body.bookmarks) ? body.bookmarks.slice(0, 30) : [];
+  // A random 30, so later bookmarks get quizzed too
+  const bookmarks = Array.isArray(body.bookmarks)
+    ? [...body.bookmarks].sort(() => Math.random() - 0.5).slice(0, 30)
+    : [];
   const history = Array.isArray(body.history) ? body.history.slice(-100) : [];
 
   if (bookmarks.length < 1) {

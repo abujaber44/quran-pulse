@@ -97,8 +97,8 @@ export default function SettingsScreen({ navigation }: any) {
   const openAppSettings = () => {
     Linking.openSettings().catch(() => {
       showAlert({
-        title: 'Unavailable',
-        message: 'Could not open app settings on this device.',
+        title: t.unavailable,
+        message: t.cannotOpenAppSettings,
         variant: 'info',
       });
     });
@@ -179,7 +179,7 @@ export default function SettingsScreen({ navigation }: any) {
 
         {/* Arabic Font Family */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Arabic Font Style</Text>
+          <Text style={styles.sectionTitle}>{t.arabicFontStyle}</Text>
           <Text style={styles.helperText}>
             Switch between bundled and system Arabic rendering. You can add more font files later.
           </Text>
@@ -450,13 +450,13 @@ export default function SettingsScreen({ navigation }: any) {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t.quickActions}</Text>
           <TouchableOpacity style={styles.actionButton} onPress={resetFontSize}>
-            <Text style={styles.actionButtonText}>Reset Font Size to Default</Text>
+            <Text style={styles.actionButtonText}>{t.resetFontSize}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.actionButton} onPress={resetArabicFontFamily}>
-            <Text style={styles.actionButtonText}>Reset Arabic Font Style</Text>
+            <Text style={styles.actionButtonText}>{t.resetArabicFont}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.actionButton} onPress={openAppSettings}>
-            <Text style={styles.actionButtonText}>Open App System Settings</Text>
+            <Text style={styles.actionButtonText}>{t.openAppSettings}</Text>
           </TouchableOpacity>
           <Text style={styles.helperText}>
             Tip: Athan notification on/off controls are available on the Prayer Times screen for each prayer.

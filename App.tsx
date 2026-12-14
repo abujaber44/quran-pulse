@@ -39,6 +39,7 @@ import MushafReaderScreen from './src/screens/MushafReaderScreen';
 import StatsScreen from './src/screens/StatsScreen';
 import AudioDiagnosticsScreen from './src/screens/AudioDiagnosticsScreen';
 import OnboardingScreen, { ONBOARDING_DONE_KEY } from './src/screens/OnboardingScreen';
+import ErrorBoundary from './src/components/ErrorBoundary';
 
 const Stack = createNativeStackNavigator();
 const isExpoGo = Constants.appOwnership === 'expo';
@@ -195,6 +196,7 @@ export default function App() {
   }
 
   return (
+    <ErrorBoundary>
     <LanguageProvider>
     <SettingsProvider>
       <ThemedAlertProvider>
@@ -310,5 +312,6 @@ export default function App() {
       </ThemedAlertProvider>
     </SettingsProvider>
     </LanguageProvider>
+    </ErrorBoundary>
   );
 }

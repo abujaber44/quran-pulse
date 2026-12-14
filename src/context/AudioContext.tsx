@@ -6,6 +6,7 @@ import { getGlobalAyahNumber } from '../utils/quranUtils';
 import { getLocalAyahAudioUri, cacheAyahAudio } from '../services/audioDownloadService';
 import { useSettings } from './SettingsContext';
 import { useThemedAlert } from './ThemedAlertContext';
+import { useLanguage } from '../i18n';
 import { logAudioEvent } from '../services/audioDebugService';
 
 interface Reciter {
@@ -39,7 +40,6 @@ interface AudioContextType {
   setRepeatMode: (mode: 'none' | 'single' | 'range') => void;
   setRepeatRange: (start: number, end: number) => void;
   toggleMemorizationMode: () => void;
-  downloadSurah: (surahId: number, totalVerses: number, surahs: any[]) => Promise<void>;
   stopListening: () => Promise<void>; // ← New: exit listening mode
 }
 
@@ -65,6 +65,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
   const { settings } = useSettings();
   const { showAlert } = useThemedAlert();
+  const { t } = useLanguage();
 
   const toggleMemorizationMode = useCallback(() => setMemorizationMode(prev => !prev), []);
 
@@ -162,8 +163,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     const fail = (message: string) => {
       logAudioEvent('ayah', 'play_error', message);
       showAlert({
-        title: 'Audio Error',
-        message: 'Could not play the recitation. Please check your internet connection.',
+        title: t.audioError,
+        message: t.recitationFailed,
         variant: 'danger',
       });
     };
@@ -188,7 +189,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       player.play();
       player.setActiveForLockScreen(
         true,
-        { title: `Surah ${surah} · Ayah ${ayah}`, artist: selectedReciter.name, albumTitle: 'Quran Pulse' },
+        { title: `${t.actionSurah} ${surah} · ${t.ayah} ${ayah}`, artist: selectedReciter.name, albumTitle: 'Quran Pulse' },
         { showSeekBackward: true, showSeekForward: true },
       );
       // A bad source never reports an error, it just stays unloaded
@@ -201,7 +202,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       console.error('Failed to play ayah:', error);
       fail(error instanceof Error ? error.message : String(error));
     }
-  }, [getPlayer, selectedReciter.id, selectedReciter.name, showAlert]);
+  }, [getPlayer, selectedReciter.id, selectedReciter.name, showAlert, t]);
 
   const togglePlayPause = useCallback(async () => {
     const player = playerRef.current;
@@ -227,14 +228,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       await playAyah(currentAyah.surah, currentAyah.ayah, currentAyah.global);
     }
   }, [currentAyah, playAyah]);
-
-  const downloadSurah = useCallback(async (surahId: number, totalVerses: number, surahs: any[]) => {
-    showAlert({
-      title: 'Coming Soon',
-      message: 'Offline download feature will be added in the next update.',
-      variant: 'info',
-    });
-  }, [showAlert]);
 
   // New: Stop listening and clear state
   const stopListening = useCallback(async () => {
@@ -265,7 +258,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     setRepeatMode,
     setRepeatRange,
     toggleMemorizationMode,
-    downloadSurah,
     stopListening, // ← Exposed to all screens
   }), [
     currentAyah,
@@ -279,7 +271,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     setReciter,
     setRepeatRange,
     toggleMemorizationMode,
-    downloadSurah,
     stopListening,
   ]);
 

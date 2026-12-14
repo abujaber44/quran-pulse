@@ -12,6 +12,7 @@ import {
   ScrollView,
   Modal,
   Pressable,
+  AppState,
 } from 'react-native';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
@@ -21,6 +22,7 @@ import { useSettings } from '../context/SettingsContext';
 import { useThemedAlert } from '../context/ThemedAlertContext';
 import debounce from 'lodash.debounce';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
+import Countdown from '../components/Countdown';
 import GlassBackground from '../components/GlassBackground';
 import ScreenIntroTile from '../components/ScreenIntroTile';
 import { canScheduleExactAlarms, openExactAlarmSettings } from '../services/exactAlarmService';
@@ -72,14 +74,6 @@ const formatTimeFromRaw = (raw: string): string => {
   const parsed = parsePrayerTime(raw);
   if (!parsed) return raw;
   return `${String(parsed.hour).padStart(2, '0')}:${String(parsed.minute).padStart(2, '0')}`;
-};
-
-const formatCountdown = (remainingMs: number): string => {
-  const totalSeconds = Math.max(0, Math.floor(remainingMs / 1000));
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 };
 
 const getNextPrayerInfo = (prayerList: Prayer[], now: Date): NextPrayerInfo | null => {
@@ -222,13 +216,17 @@ export default function PrayerTimesScreen({ navigation }: any) {
     bootstrap();
   }, []);
 
+  // Past/next markers and the progress bar change slowly; the countdowns tick by themselves
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCountdownNow(Date.now());
-    }, 1000);
+    const refresh = () => setCountdownNow(Date.now());
+    const timer = setInterval(refresh, 30_000);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
 
     return () => {
       clearInterval(timer);
+      subscription.remove();
     };
   }, []);
 
@@ -266,14 +264,13 @@ export default function PrayerTimesScreen({ navigation }: any) {
     exactAlarmPromptShownRef.current = true;
 
     showAlert({
-      title: 'Enable Exact Athan Timing',
-      message:
-        'To keep Athan alerts exactly on time, allow "Alarms & reminders" for Quran Pulse in Android settings.',
+      title: t.exactTimingTitle,
+      message: t.exactTimingMessage,
       variant: 'info',
       buttons: [
-        { text: 'Not now', role: 'cancel' },
+        { text: t.notNow, role: 'cancel' },
         {
-          text: 'Open Settings',
+          text: t.openSettings,
           onPress: () => {
             void openExactAlarmSettings().finally(() => {
               setTimeout(() => {
@@ -336,8 +333,8 @@ export default function PrayerTimesScreen({ navigation }: any) {
     });
     if (status !== 'granted') {
       showAlert({
-        title: 'Permission required',
-        message: 'Please enable notifications for Athan alerts',
+        title: t.permissionRequired,
+        message: t.enableAthanNotifications,
         variant: 'info',
       });
     }
@@ -354,8 +351,8 @@ export default function PrayerTimesScreen({ navigation }: any) {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
         showAlert({
-          title: 'Permission denied',
-          message: 'Location permission is required to auto-detect city.',
+          title: t.permissionDenied,
+          message: t.locationPermissionNeeded,
           variant: 'info',
         });
         setFetchingLocation(false);
@@ -384,8 +381,8 @@ export default function PrayerTimesScreen({ navigation }: any) {
       }
     } catch (err) {
       showAlert({
-        title: 'Location Error',
-        message: 'Could not detect location. Please enter city manually.',
+        title: t.locationError,
+        message: t.locationFailed,
         variant: 'danger',
       });
     } finally {
@@ -454,8 +451,8 @@ export default function PrayerTimesScreen({ navigation }: any) {
       setPrayerScheduleWindow([]);
       setScheduleFromCache(false);
       showAlert({
-        title: 'Network Error',
-        message: 'Unable to fetch prayer times. Please check your internet connection.',
+        title: t.networkError,
+        message: t.prayerTimesFailed,
         variant: 'danger',
       });
     } finally {
@@ -504,8 +501,8 @@ export default function PrayerTimesScreen({ navigation }: any) {
     const trimmed = searchInput.trim();
     if (trimmed.length < 3) {
       showAlert({
-        title: 'Invalid Input',
-        message: 'Please enter at least 3 characters or select from suggestions.',
+        title: t.invalidInput,
+        message: t.cityTooShort,
         variant: 'danger',
       });
       return;
@@ -521,6 +518,15 @@ export default function PrayerTimesScreen({ navigation }: any) {
     () => getIntervalProgress(prayers, new Date(countdownNow), nextPrayer),
     [prayers, countdownNow, nextPrayer]
   );
+
+  const nextPrayerAt = nextPrayer ? countdownNow + nextPrayer.remainingMs : null;
+
+  // Move on to the following prayer the moment this one arrives
+  useEffect(() => {
+    if (nextPrayerAt === null) return;
+    const timer = setTimeout(() => setCountdownNow(Date.now()), Math.max(0, nextPrayerAt - Date.now()) + 500);
+    return () => clearTimeout(timer);
+  }, [nextPrayerAt]);
 
   const todaySchedule = useMemo(() => {
     const todayKey = toLocalDateKey(new Date());
@@ -602,7 +608,7 @@ export default function PrayerTimesScreen({ navigation }: any) {
                 </Text>
                 <Text style={styles.heroPrayerTime}>{nextPrayer.time}</Text>
               </View>
-              <Text style={styles.heroCountdown}>{formatCountdown(nextPrayer.remainingMs)}</Text>
+              <Countdown until={countdownNow + nextPrayer.remainingMs} style={styles.heroCountdown} />
               <View style={styles.heroBarTrack}>
                 <View style={[styles.heroBarFill, { width: `${Math.round(intervalProgress * 100)}%` }]} />
               </View>
@@ -752,9 +758,7 @@ export default function PrayerTimesScreen({ navigation }: any) {
                       {formatTimeFromRaw(prayer.time)}
                     </Text>
                     {isNext && nextPrayer && (
-                      <Text style={styles.prayerCountdownInline}>
-                        {formatCountdown(nextPrayer.remainingMs)}
-                      </Text>
+                      <Countdown until={countdownNow + nextPrayer.remainingMs} style={styles.prayerCountdownInline} />
                     )}
                   </View>
                 </View>

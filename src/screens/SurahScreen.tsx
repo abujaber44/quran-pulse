@@ -142,7 +142,13 @@ const AyahItem = memo(({
           {ayah.verse_number}
         </Text>
         <View style={styles.topRowIcons}>
-          <TouchableOpacity onPress={() => onToggleBookmark(ayah.verse_number)} hitSlop={TOUCH_HIT_SLOP}>
+          <TouchableOpacity
+            onPress={() => onToggleBookmark(ayah.verse_number)}
+            hitSlop={TOUCH_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={t.a11yBookmark}
+            accessibilityState={{ selected: isBookmarked }}
+          >
             <Text style={[styles.topIcon, isBookmarked && styles.topIconActive]}>
               {isBookmarked ? '★' : '☆'}
             </Text>
@@ -171,19 +177,19 @@ const AyahItem = memo(({
         <View style={styles.actionBar}>
           <TouchableOpacity onPress={() => onToggleTranslation(ayah.verse_number)} style={[styles.actionBarBtn, expandedTranslation === ayah.verse_number && styles.actionBarBtnActive]} activeOpacity={0.7}>
             <MaterialCommunityIcons name="translate" size={20} color={expandedTranslation === ayah.verse_number ? UI_COLORS.primary : UI_COLORS.textMuted} />
-            <Text style={[styles.actionBarLabel, expandedTranslation === ayah.verse_number && styles.actionBarLabelActive]}>Translation</Text>
+            <Text style={[styles.actionBarLabel, expandedTranslation === ayah.verse_number && styles.actionBarLabelActive]}>{t.actionTranslation}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => onToggleTafseer(ayah.verse_number)} style={[styles.actionBarBtn, expandedTafseer === ayah.verse_number && styles.actionBarBtnActive]} activeOpacity={0.7}>
             <MaterialCommunityIcons name="book-open-variant" size={20} color={expandedTafseer === ayah.verse_number ? UI_COLORS.primary : UI_COLORS.textMuted} />
-            <Text style={[styles.actionBarLabel, expandedTafseer === ayah.verse_number && styles.actionBarLabelActive]}>Tafseer</Text>
+            <Text style={[styles.actionBarLabel, expandedTafseer === ayah.verse_number && styles.actionBarLabelActive]}>{t.actionTafsir}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={toggleWordByWord} style={[styles.actionBarBtn, showWords && styles.actionBarBtnActive]} activeOpacity={0.7}>
             <MaterialCommunityIcons name="abjad-arabic" size={20} color={showWords ? UI_COLORS.primary : UI_COLORS.textMuted} />
-            <Text style={[styles.actionBarLabel, showWords && styles.actionBarLabelActive]}>Words</Text>
+            <Text style={[styles.actionBarLabel, showWords && styles.actionBarLabelActive]}>{t.actionWords}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setShowTajweed(!showTajweed)} style={[styles.actionBarBtn, showTajweed && styles.actionBarBtnActive]} activeOpacity={0.7}>
             <Ionicons name="color-palette-outline" size={20} color={showTajweed ? UI_COLORS.primary : UI_COLORS.textMuted} />
-            <Text style={[styles.actionBarLabel, showTajweed && styles.actionBarLabelActive]}>Tajweed</Text>
+            <Text style={[styles.actionBarLabel, showTajweed && styles.actionBarLabelActive]}>{t.tajweed}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => onAskAI(ayah)} style={styles.actionBarBtn} activeOpacity={0.7}>
             <MaterialCommunityIcons name="creation" size={20} color={UI_COLORS.accent} />
@@ -191,7 +197,7 @@ const AyahItem = memo(({
           </TouchableOpacity>
           <TouchableOpacity onPress={() => onShare?.({ arabicText: ayah.text_uthmani, translation: ayah.translation ?? '', verseKey: ayah.verse_key })} style={styles.actionBarBtn} activeOpacity={0.7}>
             <Ionicons name="share-outline" size={20} color={UI_COLORS.textMuted} />
-            <Text style={styles.actionBarLabel}>Share</Text>
+            <Text style={styles.actionBarLabel}>{t.actionShare}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -927,7 +933,7 @@ export default function SurahScreen({ route }: any) {
                 )}
               />
               <TouchableOpacity onPress={() => setReciterModal(false)}>
-                <Text style={styles.modalClose}>Close</Text>
+                <Text style={styles.modalClose}>{t.close}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -937,7 +943,7 @@ export default function SurahScreen({ route }: any) {
         <Modal visible={rangeModal} animationType="slide" transparent>
           <View style={styles.modalOverlay}>
             <View style={styles.modal}>
-              <Text style={styles.modalTitle}>Set Repeat Range</Text>
+              <Text style={styles.modalTitle}>{t.setRepeatRange}</Text>
               <View style={styles.rangePicker}>
                 <Text style={{ color: '#FFFFFF' }}>From Ayah:</Text>
                 <TouchableOpacity onPress={() => setTempStart(Math.max(1, tempStart - 1))}>
