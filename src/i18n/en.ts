@@ -458,4 +458,16 @@ export default {
   quizChooseScope: 'Or pick a surah or juz',
   startQuiz: 'Start Quiz',
   chooseWording: '🔍 Choose the Exact Wording',
+
+  // AI consent & privacy
+  aiConsentTitle: 'Allow AI features?',
+  aiConsentMessage: 'AI features send what they need to our server, which passes it to Anthropic (the Claude AI model): your searches and questions, the verses you ask about, share or are quizzed on, your quiz history, the names of surahs you recently read or bookmarked, and the content you ask to have explained. Your name and location are not sent.',
+  aiConsentAllow: 'Allow',
+  aiConsentDecline: 'Not now',
+  aiConsentRequired: 'AI features are off. Allow them to use this.',
+  aiConsentEnable: 'Allow AI features',
+  privacyAndAi: 'Privacy & AI',
+  aiFeatures: 'AI features',
+  aiFeaturesDesc: 'Sends your searches, questions and related verses to Anthropic (Claude) to generate answers.',
+  privacyPolicy: 'Privacy Policy',
 } as const;

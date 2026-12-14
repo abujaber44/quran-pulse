@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { requireAiConsent } from './aiConsent';
+
 const AI_API_BASE = process.env.EXPO_PUBLIC_AI_API_URL ?? 'http://localhost:3000';
 
 const CACHE_PREFIX = '@qp_ai_cache:';
@@ -83,6 +85,7 @@ export async function askAboutAyah(params: {
   lang?: string;
 }): Promise<string> {
   const { signal, ...body } = params;
+  await requireAiConsent(params.lang);
 
   const response = await fetch(`${AI_API_BASE}/api/ask-ayah`, {
     method: 'POST',
@@ -113,6 +116,9 @@ export async function searchVerses(
   // whole cache TTL on this device.
   if (cached && cached.length > 0) return cached;
 
+  // Search fires while typing, so a "Not now" is remembered for the session
+  await requireAiConsent(lang, 'once');
+
   const response = await fetch(`${AI_API_BASE}/api/search-verses`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -139,6 +145,8 @@ export async function getMemorizationQuiz(
   lang?: string,
   scope?: QuizScopeInfo,
 ): Promise<QuizQuestion[]> {
+  await requireAiConsent(lang);
+
   const response = await fetch(`${AI_API_BASE}/api/memorization-coach`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -164,6 +172,8 @@ export async function getAiInsight(
   const key = cacheKey(['insight', type, context, lang ?? 'en']);
   const cached = await getCached<string>(key);
   if (cached) return cached;
+
+  await requireAiConsent(lang);
 
   const response = await fetch(`${AI_API_BASE}/api/ai-insight`, {
     method: 'POST',
@@ -204,6 +214,7 @@ export async function fetchShareNote(params: {
   signal?: AbortSignal;
 }): Promise<string> {
   const { signal, lang, intention, ...context } = params;
+  await requireAiConsent(lang);
 
   const response = await fetch(`${AI_API_BASE}/api/ai-insight`, {
     method: 'POST',
@@ -241,6 +252,8 @@ export async function fetchDailyPersonalizedAyah(
   lang?: string,
   signal?: AbortSignal,
 ): Promise<DailyAyah | null> {
+  // Runs on its own when Home opens, so it never interrupts with a dialog
+  await requireAiConsent(lang, 'silent');
   const today = new Date().toISOString().split('T')[0];
 
   const response = await fetch(`${AI_API_BASE}/api/daily-ayah`, {

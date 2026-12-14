@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { UI_COLORS, UI_RADII } from '../theme/ui';
 import { useLanguage } from '../i18n';
 import { fetchShareNote, type ShareIntention } from '../services/aiService';
+import { aiErrorMessage } from '../services/aiConsent';
 
 interface ShareAyahCardProps {
   arabicText: string;
@@ -132,9 +133,9 @@ export default function ShareAyahCard({
       if (!mountedRef.current) return;
       setAiNote(note.length > 0 ? note : null);
       if (note.length === 0) setNoteError(t.aiNoteFailed);
-    } catch {
+    } catch (error) {
       if (!mountedRef.current) return;
-      setNoteError(t.aiNoteFailed);
+      setNoteError(aiErrorMessage(error, t.aiNoteFailed));
     } finally {
       if (mountedRef.current) setLoadingNote(false);
     }

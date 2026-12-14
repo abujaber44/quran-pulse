@@ -20,6 +20,7 @@ import ScreenIntroTile from '../components/ScreenIntroTile';
 import { useLanguage } from '../i18n';
 import { getReminderSettings, saveReminderSettings, type ReminderSettings } from '../services/dailyReminderService';
 import { getKahfReminderSettings, saveKahfReminderSettings, type KahfReminderSettings } from '../services/fridayKahfService';
+import { hasAiConsent, requestAiConsent, setAiConsent, subscribeAiConsent, PRIVACY_POLICY_URL } from '../services/aiConsent';
 
 const FONT_MIN = 24;
 const FONT_MAX = 48;
@@ -38,6 +39,17 @@ export default function SettingsScreen({ navigation }: any) {
 
   const [reminder, setReminder] = useState<ReminderSettings>({ enabled: false, hour: 20, minute: 0 });
   const [kahfReminder, setKahfReminder] = useState<KahfReminderSettings>({ enabled: true, hour: 9, minute: 0 });
+
+  const [aiAllowed, setAiAllowed] = useState(false);
+  useEffect(() => {
+    hasAiConsent().then(setAiAllowed);
+    return subscribeAiConsent(setAiAllowed);
+  }, []);
+
+  // Turning it on shows the same disclosure as everywhere else
+  const toggleAi = (enabled: boolean) => {
+    void (enabled ? requestAiConsent(lang) : setAiConsent(false));
+  };
 
   useEffect(() => {
     getReminderSettings().then(setReminder);
@@ -409,6 +421,29 @@ export default function SettingsScreen({ navigation }: any) {
               </Text>
             </TouchableOpacity>
           </View>
+        </View>
+
+        {/* Privacy & AI */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t.privacyAndAi}</Text>
+          <Text style={styles.helperText}>{t.aiFeaturesDesc}</Text>
+          <View style={styles.reminderRow}>
+            <Switch
+              value={aiAllowed}
+              onValueChange={toggleAi}
+              trackColor={{ false: '#ccc', true: '#27ae60' }}
+              thumbColor={aiAllowed ? '#fff' : '#f4f3f4'}
+            />
+            <Text style={[styles.reminderStatus]}>{t.aiFeatures}</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={() => {
+              Linking.openURL(PRIVACY_POLICY_URL).catch(() => {});
+            }}
+          >
+            <Text style={styles.actionButtonText}>{t.privacyPolicy}</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Suggestions / quick actions */}

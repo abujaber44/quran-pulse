@@ -15,6 +15,7 @@ import {
   type QuizQuestion,
   type BookmarkForQuiz,
 } from '../services/aiService';
+import { aiErrorMessage } from '../services/aiConsent';
 import {
   getQuizHistory,
   saveQuizResults,
@@ -198,7 +199,7 @@ export default function MemorizationQuizModal({
       setState('question');
     } catch (error: unknown) {
       if ((error as Error).name === 'AbortError') return;
-      setErrorMessage('Failed to load quiz. Please try again.');
+      setErrorMessage(aiErrorMessage(error, 'Failed to load quiz. Please try again.'));
       setState('error');
     }
   }, [buildQuizVerses, lang, t]);

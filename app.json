@@ -20,10 +20,12 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.quranpulse.app",
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
+      },
       "infoPlist": {
         "UIBackgroundModes": [
-          "audio",
-          "fetch"
+          "audio"
         ],
         "NSLocationWhenInUseUsageDescription": "Allow location access to show Qibla direction and prayer times.",
         "UIViewControllerBasedStatusBarAppearance": true
