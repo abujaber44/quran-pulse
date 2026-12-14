@@ -29,6 +29,7 @@ import CompactPlayerCard from '../components/CompactPlayerCard';
 import { getAiInsight } from '../services/aiService';
 import ReportAiButton from '../components/ReportAiButton';
 import { aiErrorMessage } from '../services/aiConsent';
+import { onFullAthanStart } from '../services/fullAthanService';
 import { useLanguage } from '../i18n';
 import { MORNING_ATHKAR, EVENING_ATHKAR } from '../data/athkar';
 
@@ -197,6 +198,8 @@ export default function AthkarScreen({ route }: any) {
       console.warn('Lock screen controls unavailable:', error);
     }
   }, [athkarPlayer, t.morningAthkar, t.eveningAthkar]);
+
+  useEffect(() => onFullAthanStart(() => athkarPlayer.pause()), [athkarPlayer]);
 
   // Stop playback when switching morning/evening (different track)
   useEffect(() => {

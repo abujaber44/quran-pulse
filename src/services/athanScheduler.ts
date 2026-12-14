@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 
 import {
   ATHAN_CHANNEL_ID,
+  ATHAN_DUA,
   ATHAN_IOS_SOUND,
   ATHAN_NOTIFICATION_ID_PREFIX,
   ATHAN_NOTIFICATION_TITLE_PREFIX,
@@ -15,6 +16,11 @@ import {
   STALE_ATHAN_CHANNEL_IDS,
   buildAthanNotificationId,
 } from '../utils/athanNotifications';
+import {
+  cancelAthanAlarms,
+  scheduleAthanAlarm,
+  shouldRingAthanAsAlarm,
+} from './athanAlarmService';
 import { schedulePrePrayerReminders } from './prayerCountdownService';
 import {
   PRAYER_NAMES,
@@ -152,6 +158,21 @@ const dateTrigger = (date: Date, channelId: string): Notifications.NotificationT
   ...(Platform.OS === 'android' ? { channelId } : {}),
 });
 
+/** What every athan notification carries. The diagnostics sound test sends the same. */
+export function athanContent(prayerName: string): Notifications.NotificationContentInput {
+  return {
+    title: `${ATHAN_NOTIFICATION_TITLE_PREFIX} ${prayerName}`,
+    body: `🕌 ${ATHAN_DUA}`,
+    priority: Notifications.AndroidNotificationPriority.HIGH,
+    vibrate: [0, 250, 250, 250],
+    data: { source: 'athan', prayerName },
+    // iOS has no channels, so the sound is set per notification (a 29s clip;
+    // see ATHAN_IOS_SOUND). On Android it comes from the channel: setting it
+    // here too throws and silently drops every athan.
+    ...(Platform.OS === 'ios' ? { sound: ATHAN_IOS_SOUND, interruptionLevel: 'timeSensitive' as const } : {}),
+  };
+}
+
 async function replaceAthanNotifications(
   prayers: AthanPrayer[],
   days: PrayerScheduleDay[],
@@ -167,9 +188,12 @@ async function replaceAthanNotifications(
   };
 
   try {
+    // Both kinds, whichever is in use now, so switching never leaves a double athan
     await cancelAthanNotifications();
+    await cancelAthanAlarms().catch((error) => console.warn('Failed to cancel athan alarms:', error));
     if (days.length === 0 || isStale()) return;
 
+    const asAlarm = await shouldRingAthanAsAlarm();
     const now = new Date();
     for (const prayer of prayers) {
       if (!prayer.enabled) continue;
@@ -183,20 +207,18 @@ async function replaceAthanNotifications(
 
         trace.attempted += 1;
         try {
-          const content: Notifications.NotificationContentInput = {
-            title: `${ATHAN_NOTIFICATION_TITLE_PREFIX} ${prayer.name}`,
-            body: '🕌 اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ، آتِ مُحَمَّداً الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَاماً مَحْمُوداً الَّذِي وَعَدْتَهُ، إَنَّكَ لَا تُخْلِفُ الْمِيعَادَ',
-            priority: Notifications.AndroidNotificationPriority.HIGH,
-            vibrate: [0, 250, 250, 250],
-            data: { source: 'athan', prayerName: prayer.name },
-          };
+          const content = athanContent(prayer.name);
 
-          if (Platform.OS === 'ios') {
-            // iOS has no channels, so the sound is set per notification (a 29s
-            // clip; see ATHAN_IOS_SOUND). On Android it comes from the channel:
-            // setting it here too throws and silently drops every athan.
-            content.sound = ATHAN_IOS_SOUND;
-            content.interruptionLevel = 'timeSensitive';
+          if (asAlarm) {
+            try {
+              await scheduleAthanAlarm(date, content.title as string, ATHAN_IOS_SOUND);
+              trace.succeeded += 1;
+              continue;
+            } catch (error) {
+              // iOS limits how many alarms an app may hold. A notification is
+              // better than no athan.
+              console.warn(`No alarm for ${prayer.name}, sending a notification:`, error);
+            }
           }
 
           await Notifications.scheduleNotificationAsync({
