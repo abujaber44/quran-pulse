@@ -45,7 +45,6 @@
         "track": "production"  
       },
       "ios": {
-        "appleId": "abujaber44@gmail.com",
         "ascAppId": "your-app-id-from-app-store-connect"
       }
     }

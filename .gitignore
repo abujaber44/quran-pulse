@@ -57,3 +57,13 @@ Desktop.ini
 
 # Native build output of local modules
 /modules/*/android/build/
+
+# Personal accounts and signing: never commit these
+credentials.json
+*.p8
+*.p12
+*.mobileprovision
+*.jks
+*.keystore
+*service-account*.json
+.env*.local
