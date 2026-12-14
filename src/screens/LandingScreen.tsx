@@ -16,6 +16,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchSurahs } from '../services/quranApi';
 import { getBookmarks } from '../services/bookmarkService';
 import { fetchDailyPersonalizedAyah, type DailyAyah } from '../services/aiService';
+import { hasAiConsent, subscribeAiConsent } from '../services/aiConsent';
 import {
   getKhatmah,
   startKhatmah,
@@ -278,6 +279,12 @@ export default function LandingScreen() {
       .catch(() => {});
   }, [lang]);
 
+  const [aiAllowed, setAiAllowed] = useState(false);
+  useEffect(() => {
+    hasAiConsent().then(setAiAllowed);
+    return subscribeAiConsent(setAiAllowed);
+  }, []);
+
   useEffect(() => {
     const loadDailyAyah = async () => {
       const cacheKey = '@quran_pulse_daily_ayah';
@@ -291,6 +298,9 @@ export default function LandingScreen() {
           if (parsed.lang === lang) return;
         }
       }
+
+      // No loading card while AI is off; this re-runs once it is allowed
+      if (!(await hasAiConsent())) return;
 
       setLoadingDailyAyah(true);
       try {
@@ -311,7 +321,7 @@ export default function LandingScreen() {
     };
 
     void loadDailyAyah();
-  }, [lang]);
+  }, [lang, aiAllowed]);
 
   useEffect(() => {
     Animated.parallel([

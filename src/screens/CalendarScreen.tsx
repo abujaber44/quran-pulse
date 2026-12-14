@@ -20,6 +20,7 @@ import { fetchRandomDailyHadith, DailyHadith } from '../services/hadithService';
 import ScreenIntroTile from '../components/ScreenIntroTile';
 import GlassBackground from '../components/GlassBackground';
 import { getAiInsight } from '../services/aiService';
+import { aiErrorMessage } from '../services/aiConsent';
 import { useLanguage } from '../i18n';
 import {
   getHijriToday,
@@ -728,8 +729,8 @@ export default function CalendarScreen() {
                           source: dailyHadith.source,
                         }, undefined, lang);
                         setHadithReflection(reflection);
-                      } catch {
-                        setHadithReflection('Could not load reflection. Please try again.');
+                      } catch (error) {
+                        setHadithReflection(aiErrorMessage(error, 'Could not load reflection. Please try again.'));
                       } finally {
                         setLoadingReflection(false);
                       }

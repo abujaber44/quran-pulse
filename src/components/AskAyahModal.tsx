@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 import { askAboutAyah, type ChatMessage } from '../services/aiService';
+import { aiErrorMessage } from '../services/aiConsent';
 import { useLanguage } from '../i18n';
 
 interface AskAyahModalProps {
@@ -83,7 +84,7 @@ export default function AskAyahModal({
       if ((error as Error).name === 'AbortError') return;
       setMessages(prev => [
         ...prev,
-        { role: 'assistant', content: t.couldNotGetResponse },
+        { role: 'assistant', content: aiErrorMessage(error, t.couldNotGetResponse) },
       ]);
     } finally {
       setLoading(false);

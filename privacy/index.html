@@ -49,92 +49,85 @@
 <body>
 
   <h1>Privacy Policy</h1>
-  <p class="last-updated">Last updated: March 8, 2026</p>
+  <p class="last-updated">Last updated: December 14, 2026</p>
 
   <section>
     <p>
-      Muhannad Jaber ("we", "us", "our") built Quran Pulse as a free, non-commercial mobile application 
-      to help users connect with the Quran. This Privacy Policy explains how we handle any information when 
-      you use the app.
+      Muhannad Jaber ("we", "us", "our") built Quran Pulse as a free, non-commercial mobile application
+      to help users connect with the Quran. This policy explains what information the app handles,
+      where it goes, and the choices you have.
     </p>
     <p>
-      We do <strong>not</strong> collect, store, or share any personally identifiable information. 
-      The app is designed to work with minimal data and respects your privacy.
-    </p>
-  </section>
-
-  <section>
-    <h2>Information We Collect</h2>
-    <p>We collect only the following non-personal data, and only when needed for app functionality:</p>
-    <ul>
-      <li><strong>Location data</strong> (city or coordinates) – used temporarily to provide accurate prayer times. This data is never stored on our servers or shared with third parties beyond the APIs listed below.</li>
-      <li><strong>Compass heading data</strong> (device orientation/magnetometer reading) – used in real time to provide Qibla direction guidance. This data is processed on-device and is not sent to our servers.</li>
-      <li><strong>Usage preferences</strong> – such as selected reciter, dark mode, notification toggles, and bookmarks. This data is stored locally on your device using AsyncStorage and never leaves your phone.</li>
-    </ul>
-    <p>We do not collect:</p>
-    <ul>
-      <li>Name, email, phone number, or any personal identifiers</li>
-      <li>Payment information (the app is completely free)</li>
-      <li>Device IDs, advertising IDs, or analytics data</li>
-    </ul>
-  </section>
-
-  <section>
-    <h2>How We Use Information</h2>
-    <ul>
-      <li>Location is used only in real-time to fetch prayer times (via Aladhan API). It is discarded immediately after use.</li>
-      <li>Compass heading is used only in real-time to show Qibla direction and calibration guidance. It is not stored or transmitted to us.</li>
-      <li>Optional haptic feedback (vibration) is triggered locally when Qibla alignment is reached.</li>
-      <li>Local preferences (reciter, bookmarks, etc.) are saved on your device to improve your experience and persist across app sessions.</li>
-      <li>No data is used for advertising, profiling, marketing, or any commercial purpose.</li>
-    </ul>
-  </section>
-
-  <section>
-    <h2>Third-Party Services</h2>
-    <p>The app relies on the following external APIs. They may collect minimal, anonymized data as per their own policies:</p>
-    <ul>
-      <li><strong>Aladhan API</strong> (https://aladhan.com) – provides prayer times and Islamic calendar data. See their privacy policy: https://aladhan.com/privacy-policy</li>
-      <li><strong>Hadith API</strong> (https://hadithapi.com) – provides random Hadith of the Day. No personal data is sent.</li>
-      <li><strong>Nominatim / OpenStreetMap</strong> (https://nominatim.openstreetmap.org) – used for city search suggestions and geocoding.</li>
-      <li><strong>Open-Meteo Geocoding API</strong> (https://open-meteo.com) – fallback city geocoding for search suggestions.</li>
-    </ul>
-    <p>We do not have access to any data these services collect from your requests.</p>
-  </section>
-
-  <section>
-    <h2>Qibla Compass & Calibration</h2>
-    <p>
-      Qibla direction is calculated using your location (city or coordinates) and your device heading sensor.
-      Compass readings are processed locally on your device to render direction and calibration guidance.
-      We do not store, upload, or share compass data.
+      The app has no accounts, advertising or analytics, and we do not ask for your name, email address
+      or phone number.
     </p>
   </section>
 
   <section>
-    <h2>Notifications (Athan Alerts)</h2>
-    <p>
-      The app uses Expo Notifications to play Athan audio at prayer times (even when the app is closed or the phone is locked). 
-      Notifications are scheduled locally on your device — no personal data is sent to any server.
-    </p>
-    <p>You can disable any prayer notification at any time from within the app.</p>
+    <h2>Information Stored on Your Device</h2>
+    <ul>
+      <li>Settings, bookmarks, reading progress, quiz history and search history.</li>
+      <li>Your chosen prayer city, its coordinates and the calculated prayer schedule.</li>
+      <li>Downloaded audio and pages, and saved answers from earlier requests.</li>
+    </ul>
+    <p>This stays on your device, except for the items listed under AI Features when you use them. Uninstalling the app removes it.</p>
   </section>
 
   <section>
-    <h2>Data Storage & Security</h2>
+    <h2>Location, Prayer Times and Qibla</h2>
     <ul>
-      <li>All user preferences and bookmarks are stored locally on your device only.</li>
-      <li>No data is transmitted to us or any server we control.</li>
-      <li>We do not have access to your device storage or personal information.</li>
+      <li>Prayer times and the Qibla direction are calculated on your device.</li>
+      <li>If you use location detection, your coordinates are passed to your device's own geocoding service (provided by Apple or Google) to find the city name. The coordinates are saved on your device for later calculations.</li>
+      <li>If you type a city, the text is sent to Nominatim / OpenStreetMap, or to Open-Meteo as a fallback, to find the city and its coordinates.</li>
+      <li>Your location is not sent to our server or to the AI provider.</li>
+      <li>Compass readings are used on your device only.</li>
     </ul>
+  </section>
+
+  <section>
+    <h2>AI Features</h2>
+    <p>
+      Concept search, questions about verses, explanations and reflections, memorization quizzes, sharing notes
+      and the daily verse use artificial intelligence. The app asks for your permission before sending anything
+      for these features.
+    </p>
+    <p>When you allow them, the app sends the following to our server, which passes it to <strong>Anthropic</strong> (the Claude AI model) to generate a response:</p>
+    <ul>
+      <li>Your searches and questions, including earlier messages in the same conversation.</li>
+      <li>The verses you ask about, share or are quizzed on, and your quiz history.</li>
+      <li>The names of surahs you recently read or bookmarked, the date and your language (for the daily verse, which is requested automatically when you open the app).</li>
+      <li>The content you ask to have explained.</li>
+    </ul>
+    <p>
+      Do not type personal or sensitive information into questions or searches. We do not keep a database of what you send.
+      Our server is hosted by Vercel, which receives your IP address and may keep technical logs; we use the IP address to limit request rates.
+      Anthropic handles data as described in its <a href="https://www.anthropic.com/legal/privacy">privacy policy</a>.
+    </p>
+    <p>You can turn AI features off at any time in the app under Settings, then Privacy &amp; AI. AI-generated answers can be wrong; please verify them with trusted sources.</p>
+  </section>
+
+  <section>
+    <h2>Other Services</h2>
+    <p>To show content, the app downloads it from the services below. Like any web request, these reveal your IP address to the service, along with what is being requested.</p>
+    <ul>
+      <li>Quran text, translations, tafsir, page images and audio: Quran.com, AlQuran Cloud, Islamic Network, QuranicAudio, Internet Archive, jsDelivr and GitHub.</li>
+      <li>Islamic calendar dates and the Names of Allah: Aladhan (only dates are sent, not your location).</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Notifications</h2>
+    <p>Athan alerts and reminders are scheduled on your device. You can turn them off in the app or in your device settings.</p>
+  </section>
+
+  <section>
+    <h2>Children</h2>
+    <p>The app does not knowingly collect personal information from children.</p>
   </section>
 
   <section>
     <h2>Changes to This Policy</h2>
-    <p>
-      We may update this Privacy Policy from time to time. Any changes will be posted here and the "Last updated" date will be revised. 
-      Continued use of the app after changes constitutes acceptance of the updated policy.
-    </p>
+    <p>Changes will be posted here and the "Last updated" date will be revised.</p>
   </section>
 
   <section>

@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 import { getAiInsight, type ChatMessage } from '../services/aiService';
+import { aiErrorMessage } from '../services/aiConsent';
 import { useLanguage } from '../i18n';
 
 interface MiracleContext {
@@ -66,7 +67,7 @@ export default function AskMiracleModal({ visible, onClose, miracle }: AskMiracl
       setMessages([{ role: 'assistant', content: insight }]);
     } catch (error: unknown) {
       if ((error as Error).name === 'AbortError') return;
-      setMessages([{ role: 'assistant', content: 'Could not load explanation. Please try again.' }]);
+      setMessages([{ role: 'assistant', content: aiErrorMessage(error, 'Could not load explanation. Please try again.') }]);
     } finally {
       setLoading(false);
     }
@@ -97,7 +98,7 @@ export default function AskMiracleModal({ visible, onClose, miracle }: AskMiracl
       setMessages(prev => [...prev, { role: 'assistant', content: insight }]);
     } catch (error: unknown) {
       if ((error as Error).name === 'AbortError') return;
-      setMessages(prev => [...prev, { role: 'assistant', content: 'Sorry, could not get a response.' }]);
+      setMessages(prev => [...prev, { role: 'assistant', content: aiErrorMessage(error, 'Sorry, could not get a response.') }]);
     } finally {
       setLoading(false);
     }

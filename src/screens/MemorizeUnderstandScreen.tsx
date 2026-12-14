@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
 import { fetchSurahs } from '../services/quranApi';
 import { searchVerses, type SearchResult } from '../services/aiService';
+import { AiConsentRequiredError, requestAiConsent } from '../services/aiConsent';
 import { getPageBookmark, getLastViewedPage, type PageBookmark } from './MushafReaderScreen';
 import { Ionicons } from '@expo/vector-icons';
 import { getSearchHistory, addSearchHistory, clearSearchHistory, type SearchHistoryItem } from '../services/searchHistoryService';
@@ -40,6 +41,7 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
   const [aiResults, setAiResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchNeedsConsent, setSearchNeedsConsent] = useState(false);
   const [searchHistory, setSearchHistory] = useState<SearchHistoryItem[]>([]);
   const [browseMode, setBrowseMode] = useState<'surah' | 'juz'>('surah');
   const [juzData, setJuzData] = useState<any[]>([]);
@@ -130,7 +132,10 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
         } catch (error: unknown) {
           if ((error as Error).name === 'AbortError') return;
           if (!controller.signal.aborted) {
-            setSearchError('Search failed. Please try again.');
+            setSearchNeedsConsent(error instanceof AiConsentRequiredError);
+            setSearchError(
+              error instanceof AiConsentRequiredError ? error.message : 'Search failed. Please try again.'
+            );
             setAiResults([]);
             setIsSearching(false);
           }
@@ -151,12 +156,21 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
     } else {
       setIsSearching(true);
       setSearchError(null);
+      setSearchNeedsConsent(false);
     }
     performSearch(searchQuery);
     return () => {
       performSearch.cancel();
     };
   }, [searchQuery, performSearch]);
+
+  const enableAiSearch = async () => {
+    if (!(await requestAiConsent(lang))) return;
+    setSearchNeedsConsent(false);
+    setSearchError(null);
+    setIsSearching(true);
+    performSearch(searchQuery);
+  };
 
   const clearSearch = () => {
     performSearch.cancel();
@@ -394,6 +408,11 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
         )}
 
         {isSearchMode && searchError && <Text style={styles.errorText}>{searchError}</Text>}
+        {isSearchMode && searchError && searchNeedsConsent && (
+          <TouchableOpacity onPress={enableAiSearch}>
+            <Text style={styles.consentLink}>{t.aiConsentEnable}</Text>
+          </TouchableOpacity>
+        )}
 
         {isSearchMode ? (
           <FlatList
@@ -433,7 +452,7 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
               ) : null
             }
             ListEmptyComponent={
-              !isSearching && surahNameMatches.length === 0 ? (
+              !isSearching && !searchError && surahNameMatches.length === 0 ? (
                 <Text style={styles.emptyText}>
                   {searchQuery.trim().length < 2
                     ? t.minCharsSearch
@@ -634,6 +653,12 @@ const styles = StyleSheet.create({
     color: UI_COLORS.white,
     fontSize: 12,
     fontWeight: '700',
+  },
+  consentLink: {
+    color: UI_COLORS.accent,
+    fontWeight: '700',
+    textAlign: 'center',
+    paddingVertical: 8,
   },
   errorText: {
     color: UI_COLORS.danger,

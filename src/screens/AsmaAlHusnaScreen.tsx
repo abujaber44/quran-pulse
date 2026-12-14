@@ -26,6 +26,7 @@ import GlassBackground from '../components/GlassBackground';
 import ScreenIntroTile from '../components/ScreenIntroTile';
 import CompactPlayerCard from '../components/CompactPlayerCard';
 import { getAiInsight } from '../services/aiService';
+import { aiErrorMessage } from '../services/aiConsent';
 import { useLanguage } from '../i18n';
 
 interface AllahName {
@@ -572,8 +573,8 @@ export default function AthkarScreen({ route }: any) {
                 }, undefined, lang);
                 aiCacheRef.current.set(item.id, insight);
                 setAiExplainText(insight);
-              } catch {
-                setAiExplainText('Could not load explanation. Please try again.');
+              } catch (error) {
+                setAiExplainText(aiErrorMessage(error, 'Could not load explanation. Please try again.'));
               } finally {
                 setAiExplainLoading(false);
               }
