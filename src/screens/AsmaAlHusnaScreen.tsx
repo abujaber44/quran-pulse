@@ -698,7 +698,7 @@ export default function AthkarScreen({ route }: any) {
               <ActivityIndicator size="small" color={UI_COLORS.primary} />
               <Text style={styles.athkarLoadingText}>Loading athkar...</Text>
             </View>
-          ) : null
+          ) : undefined
         }
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}

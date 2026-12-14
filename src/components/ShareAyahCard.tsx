@@ -95,7 +95,7 @@ export default function ShareAyahCard({
   surahName,
   arabicFontFamily,
 }: ShareAyahCardProps) {
-  const viewShotRef = useRef<ViewShot>(null);
+  const viewShotRef = useRef<React.ComponentRef<typeof ViewShot>>(null);
   const { t, lang } = useLanguage();
 
   const [theme, setTheme] = useState<ShareTheme>(SHARE_THEMES[0]);

@@ -12,10 +12,11 @@ api/node_modules/
 *.swp
 *.swo
 
+# Native projects are generated from app.json by `npx expo prebuild`; don't edit them by hand
+/ios/
+/android/
+
 # Build outputs
-ios/build/
-android/app/build/
-android/.gradle/
 *.apk
 *.aab
 

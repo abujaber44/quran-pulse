@@ -1,0 +1,16 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /Users/mjaber/dev/quran-pulse-app-rebuild/modules/exact-alarm/android/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest11292604930612139289.xml:2:13-83
+INJECTED from /Users/mjaber/dev/quran-pulse-app-rebuild/modules/exact-alarm/android/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest11292604930612139289.xml:2:13-83
+	package
+		INJECTED from /Users/mjaber/dev/quran-pulse-app-rebuild/modules/exact-alarm/android/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest11292604930612139289.xml
+	xmlns:android
+		ADDED from /Users/mjaber/dev/quran-pulse-app-rebuild/modules/exact-alarm/android/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest11292604930612139289.xml:2:23-81
+uses-sdk
+INJECTED from /Users/mjaber/dev/quran-pulse-app-rebuild/modules/exact-alarm/android/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest11292604930612139289.xml reason: use-sdk injection requested
+INJECTED from /Users/mjaber/dev/quran-pulse-app-rebuild/modules/exact-alarm/android/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest11292604930612139289.xml
+INJECTED from /Users/mjaber/dev/quran-pulse-app-rebuild/modules/exact-alarm/android/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest11292604930612139289.xml
+	android:targetSdkVersion
+		INJECTED from /Users/mjaber/dev/quran-pulse-app-rebuild/modules/exact-alarm/android/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest11292604930612139289.xml
+	android:minSdkVersion
+		INJECTED from /Users/mjaber/dev/quran-pulse-app-rebuild/modules/exact-alarm/android/build/intermediates/tmp/ProcessLibraryManifest/release/tempAndroidManifest11292604930612139289.xml

@@ -19,7 +19,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 const alert = Alert.alert as jest.Mock;
 const fetchMock = jest.fn();
-global.fetch = fetchMock as unknown as typeof fetch;
+globalThis.fetch = fetchMock as unknown as typeof fetch;
 
 /** Press the dialog button at `index` (0 = Not now, 1 = Allow). */
 const answer = (index: number) =>

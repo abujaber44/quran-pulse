@@ -5,18 +5,6 @@
     "version": "1.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
-    "updates": {
-      "fallbackToCacheTimeout": 0
-    },
-    "assetBundlePatterns": [
-      "**/*",
-      "assets/sounds/*"
-    ],
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.quranpulse.app",
@@ -24,11 +12,39 @@
         "com.apple.developer.usernotifications.time-sensitive": true
       },
       "infoPlist": {
-        "UIBackgroundModes": [
-          "audio"
-        ],
-        "NSLocationWhenInUseUsageDescription": "Allow location access to show Qibla direction and prayer times.",
         "UIViewControllerBasedStatusBarAppearance": true
+      },
+      "userInterfaceStyle": "light",
+      "privacyManifests": {
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1",
+              "0A2A.1",
+              "3B52.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "E174.1",
+              "85F4.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
+          }
+        ]
       }
     },
     "android": {
@@ -40,10 +56,13 @@
       "versionCode": 2,
       "permissions": [
         "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.FOREGROUND_SERVICE",
         "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
         "android.permission.SCHEDULE_EXACT_ALARM"
+      ],
+      "blockedPermissions": [
+        "android.permission.ACTIVITY_RECOGNITION",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ]
     },
     "web": {
@@ -52,16 +71,54 @@
     "description": "Feel the Pulse of the Quran – Memorize, Recite, Understand.",
     "plugins": [
       "expo-dev-client",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow location access to show Qibla direction and prayer times.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false
+        }
+      ],
       [
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
           "color": "#27ae60",
-          "sounds": [
-            "./assets/sounds/athan_v2.mp3",
-            "./assets/sounds/athan_ios.caf"
-          ]
+          "enableRemoteNotifications": false
+        }
+      ],
+      "./plugins/withAthanSounds",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "backgroundColor": "#ffffff",
+          "resizeMode": "contain",
+          "ios": {
+            "enableFullScreenImage_legacy": true
+          },
+          "android": {
+            "imageWidth": 192
+          }
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": false,
+            "extraProguardRules": "-keep class com.swmansion.reanimated.** { *; }\n-keep class com.facebook.react.turbomodule.** { *; }\n-keep class expo.modules.notifications.** { *; }\n-keep class androidx.work.** { *; }\n-keep class expo.modules.audio.** { *; }\n-keep class androidx.media.** { *; }\n-keep class androidx.media3.** { *; }"
+          }
         }
       ],
       "expo-font",
@@ -71,6 +128,7 @@
       "eas": {
         "projectId": "589d81ab-213a-4f0a-95e5-31d0764e8523"
       }
-    }
+    },
+    "primaryColor": "#023c69"
   }
 }
