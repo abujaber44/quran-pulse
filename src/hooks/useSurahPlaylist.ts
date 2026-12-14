@@ -4,6 +4,7 @@ import { configurePlaybackAudio } from '../services/audioMode';
 import { getDownloadedSurahIds, getLocalSurahAudioUri } from '../services/audioDownloadService';
 import { getSurahAudioUrl } from '../services/quranApi';
 import { logAudioEvent } from '../services/audioDebugService';
+import { onFullAthanStart } from '../services/fullAthanService';
 
 const SURAH_COUNT = 114;
 const LOAD_TIMEOUT_MS = 20_000;
@@ -123,6 +124,8 @@ export function useSurahPlaylist(onLoadError: () => void) {
   const seekTo = useCallback(async (seconds: number) => {
     await playlistRef.current?.playlist.seekTo(seconds);
   }, []);
+
+  useEffect(() => onFullAthanStart(() => playlistRef.current?.playlist.pause()), []);
 
   const showOnLockScreen = useCallback((track: LockScreenTrack) => {
     try {

@@ -38,6 +38,13 @@ export function subscribeFullAthan(listener: Listener): () => void {
   return () => void listeners.delete(listener);
 }
 
+/** For the players that are not in AudioContext: pause when the athan starts. */
+export function onFullAthanStart(pause: () => void): () => void {
+  return subscribeFullAthan(({ status }) => {
+    if (status === 'playing') pause();
+  });
+}
+
 /** Stop, or Done once it has finished. */
 export function stopFullAthan(): void {
   releasePlayer();
