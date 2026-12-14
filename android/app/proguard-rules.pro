@@ -20,7 +20,7 @@
 -keep class expo.modules.notifications.** { *; }
 -keep class androidx.work.** { *; }
 
-# expo-audio / expo-av: background playback, lock-screen controls, and the
+# expo-audio: background playback, lock-screen controls, and the
 # foreground media-playback service rely on similar reflection/serialization
 # patterns (MediaSession, AndroidX media). Unlike expo-notifications, these
 # modules ship no ProGuard protection of their own at all, so without these

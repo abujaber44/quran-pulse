@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
-import { Audio } from 'expo-av';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { createAudioPlayer, type AudioPlayer, type AudioStatus } from 'expo-audio';
+import { configurePlaybackAudio } from '../services/audioMode';
 import { getReciter, saveReciter } from '../services/storage';
 import { getGlobalAyahNumber } from '../utils/quranUtils';
 import { getLocalAyahAudioUri, cacheAyahAudio } from '../services/audioDownloadService';
@@ -23,10 +24,10 @@ const reciters = [
 ];
 
 const BASE_URL = 'https://cdn.islamic.network/quran/audio/128';
+const LOAD_TIMEOUT_MS = 20_000;
 
 interface AudioContextType {
   currentAyah: { surah: number; ayah: number; global: number } | null;
-  sound: Audio.Sound | null;
   selectedReciter: Reciter;
   repeatMode: 'none' | 'single' | 'range';
   repeatRange: { start: number; end: number } | null;
@@ -52,7 +53,6 @@ const AudioContext = createContext<AudioContextType | undefined>(undefined);
 const AudioProgressContext = createContext<AudioProgressContextType | undefined>(undefined);
 
 export function AudioProvider({ children }: { children: React.ReactNode }) {
-  const [sound, setSound] = useState<Audio.Sound | null>(null);
   const [currentAyah, setCurrentAyah] = useState<{ surah: number; ayah: number; global: number } | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [positionMillis, setPositionMillis] = useState(0);
@@ -68,17 +68,79 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
   const toggleMemorizationMode = useCallback(() => setMemorizationMode(prev => !prev), []);
 
-  useEffect(() => {
-    Audio.setAudioModeAsync({
-      playsInSilentModeIOS: true,
-      allowsRecordingIOS: false,
-      interruptionModeIOS: 1,
-      interruptionModeAndroid: 1,
-      shouldDuckAndroid: true,
-      playThroughEarpieceAndroid: false,
-      staysActiveInBackground: true, // ← Enable background playback
-    }).catch(e => console.warn('Audio mode setup failed:', e));
+  // One player for the whole app; each ayah replaces its source
+  const playerRef = useRef<AudioPlayer | null>(null);
+  const trackRef = useRef<{ surah: number; ayah: number } | null>(null);
+  // Set until the new source reports from its start, to skip the old one's events
+  const awaitingStartRef = useRef(false);
+  const finishedRef = useRef(false);
+  const playingRef = useRef(false);
+  const loadTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const replayTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const repeatModeRef = useRef(repeatMode);
+  repeatModeRef.current = repeatMode;
+  const memorizationRef = useRef({ on: memorizationMode, pause: settings.memorizationPause });
+  memorizationRef.current = { on: memorizationMode, pause: settings.memorizationPause };
+
+  const clearTimers = () => {
+    clearTimeout(loadTimerRef.current);
+    clearTimeout(replayTimerRef.current);
+  };
+
+  const replay = (player: AudioPlayer) => {
+    finishedRef.current = false;
+    void player.seekTo(0).then(() => player.play());
+  };
+
+  const handleStatus = useCallback((status: AudioStatus) => {
+    const player = playerRef.current;
+    const track = trackRef.current;
+    if (!player || !track) return;
+    if (awaitingStartRef.current) {
+      if (status.currentTime >= 1 || status.didJustFinish) return;
+      awaitingStartRef.current = false;
+    }
+    if (status.isLoaded) clearTimeout(loadTimerRef.current);
+
+    const duration = Math.round((status.duration || 0) * 1000);
+    setDurationMillis(duration);
+    setPositionMillis(status.didJustFinish ? duration : Math.round((status.currentTime || 0) * 1000));
+    setIsPlaying(status.playing);
+
+    const label = `surah=${track.surah} ayah=${track.ayah}`;
+    if (status.playing !== playingRef.current) {
+      playingRef.current = status.playing;
+      logAudioEvent('ayah', status.playing ? 'playing' : 'paused', label);
+    }
+
+    if (status.didJustFinish && !finishedRef.current) {
+      finishedRef.current = true;
+      logAudioEvent('ayah', 'finished', label);
+      if (repeatModeRef.current === 'single') {
+        replay(player);
+      } else if (memorizationRef.current.on) {
+        replayTimerRef.current = setTimeout(() => replay(player), memorizationRef.current.pause * 1000);
+      }
+    }
   }, []);
+
+  const getPlayer = useCallback(() => {
+    if (!playerRef.current) {
+      playerRef.current = createAudioPlayer(null, { updateInterval: 250 });
+      playerRef.current.addListener('playbackStatusUpdate', handleStatus);
+    }
+    return playerRef.current;
+  }, [handleStatus]);
+
+  useEffect(
+    () => () => {
+      clearTimers();
+      playerRef.current?.remove();
+      playerRef.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     const loadSavedReciter = async () => {
@@ -94,85 +156,69 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const playAyah = useCallback(async (surah: number, ayah: number, global: number) => {
-    if (sound) {
-      await sound.unloadAsync();
-    }
-
+    clearTimers();
     logAudioEvent('ayah', 'play_start', `surah=${surah} ayah=${ayah} reciter=${selectedReciter.id}`);
+
+    const fail = (message: string) => {
+      logAudioEvent('ayah', 'play_error', message);
+      showAlert({
+        title: 'Audio Error',
+        message: 'Could not play the recitation. Please check your internet connection.',
+        variant: 'danger',
+      });
+    };
 
     try {
       const remoteUri = `${BASE_URL}/${selectedReciter.id}/${global}.mp3`;
       // Play from the local cache when available; otherwise stream and cache
       // in the background so this ayah replays offline next time.
       const localUri = await getLocalAyahAudioUri(selectedReciter.id, global);
-      const uri = localUri ?? remoteUri;
       if (!localUri) {
         cacheAyahAudio(selectedReciter.id, global, remoteUri);
       }
 
-      const { sound: newSound } = await Audio.Sound.createAsync(
-        { uri },
-        { shouldPlay: true }
+      await configurePlaybackAudio();
+      const player = getPlayer();
+      trackRef.current = { surah, ayah };
+      awaitingStartRef.current = true;
+      finishedRef.current = false;
+      setPositionMillis(0);
+      setDurationMillis(0);
+      player.replace({ uri: localUri ?? remoteUri });
+      player.play();
+      player.setActiveForLockScreen(
+        true,
+        { title: `Surah ${surah} · Ayah ${ayah}`, artist: selectedReciter.name, albumTitle: 'Quran Pulse' },
+        { showSeekBackward: true, showSeekForward: true },
       );
+      // A bad source never reports an error, it just stays unloaded
+      loadTimerRef.current = setTimeout(() => {
+        if (!player.isLoaded) fail('load timed out');
+      }, LOAD_TIMEOUT_MS);
 
-      let lastLoggedPlaying: boolean | null = null;
-      newSound.setOnPlaybackStatusUpdate((status) => {
-        if (status.isLoaded) {
-          setPositionMillis(status.positionMillis ?? 0);
-          setDurationMillis(status.durationMillis ?? 0);
-          setIsPlaying(status.isPlaying);
-
-          if (status.isPlaying !== lastLoggedPlaying) {
-            lastLoggedPlaying = status.isPlaying;
-            logAudioEvent('ayah', status.isPlaying ? 'playing' : 'paused', `surah=${surah} ayah=${ayah}`);
-          }
-
-          if (status.didJustFinish) {
-            logAudioEvent('ayah', 'finished', `surah=${surah} ayah=${ayah}`);
-            if (repeatMode === 'single') {
-              newSound.replayAsync();
-            } else if (memorizationMode) {
-              setTimeout(() => {
-                newSound.setPositionAsync(0);
-                newSound.playAsync();
-              }, settings.memorizationPause * 1000);
-            }
-          }
-        } else if ((status as { error?: string }).error) {
-          logAudioEvent('ayah', 'unloaded_with_error', (status as { error?: string }).error);
-        }
-      });
-
-      setSound(newSound);
       setCurrentAyah({ surah, ayah, global });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      logAudioEvent('ayah', 'play_error', message);
       console.error('Failed to play ayah:', error);
-      showAlert({
-        title: 'Audio Error',
-        message: 'Could not play the recitation. Please check your internet connection.',
-        variant: 'danger',
-      });
+      fail(error instanceof Error ? error.message : String(error));
     }
-  }, [memorizationMode, repeatMode, selectedReciter.id, settings.memorizationPause, showAlert, sound]);
+  }, [getPlayer, selectedReciter.id, selectedReciter.name, showAlert]);
 
   const togglePlayPause = useCallback(async () => {
-    if (sound) {
-      const status = await sound.getStatusAsync();
-      if (status.isLoaded && status.isPlaying) {
-        await sound.pauseAsync();
-        return;
-      }
-      await sound.playAsync();
+    const player = playerRef.current;
+    if (!player || !trackRef.current) return;
+    if (player.playing) {
+      player.pause();
+    } else if (finishedRef.current) {
+      replay(player);
+    } else {
+      player.play();
     }
-  }, [sound]);
+  }, []);
 
   const seekTo = useCallback(async (millis: number) => {
-    if (sound) {
-      await sound.setPositionAsync(millis);
-    }
-  }, [sound]);
+    finishedRef.current = false;
+    await playerRef.current?.seekTo(millis / 1000);
+  }, []);
 
   const setReciter = useCallback(async (reciter: Reciter) => {
     setSelectedReciter(reciter);
@@ -193,29 +239,21 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   // New: Stop listening and clear state
   const stopListening = useCallback(async () => {
     logAudioEvent('ayah', 'stop_listening');
-    if (sound) {
-      await sound.stopAsync();
-      await sound.unloadAsync();
+    clearTimers();
+    trackRef.current = null;
+    const player = playerRef.current;
+    if (player) {
+      player.pause();
+      player.setActiveForLockScreen(false);
     }
-    setSound(null);
     setIsPlaying(false);
     setCurrentAyah(null);
     setPositionMillis(0);
     setDurationMillis(0);
-  }, [sound]);
-
-  useEffect(() => {
-    return () => {
-      if (sound) {
-        logAudioEvent('ayah', 'context_cleanup_unload');
-        sound.unloadAsync();
-      }
-    };
-  }, [sound]);
+  }, []);
 
   const audioValue = useMemo<AudioContextType>(() => ({
     currentAyah,
-    sound,
     selectedReciter,
     repeatMode,
     repeatRange,
@@ -231,7 +269,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     stopListening, // ← Exposed to all screens
   }), [
     currentAyah,
-    sound,
     selectedReciter,
     repeatMode,
     repeatRange,

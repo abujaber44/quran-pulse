@@ -9,7 +9,8 @@ import {
   TextInput,
   TouchableWithoutFeedback,
 } from 'react-native';
-import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { configurePlaybackAudio } from '../services/audioMode';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSettings } from '../context/SettingsContext';
 import { useThemedAlert } from '../context/ThemedAlertContext';
@@ -196,15 +197,7 @@ export default function QuranPlayerScreen() {
 
   // Configure background playback behavior
   useEffect(() => {
-    setAudioModeAsync({
-      playsInSilentMode: true,
-      shouldPlayInBackground: true,
-      interruptionMode: 'duckOthers',
-      shouldRouteThroughEarpiece: false,
-      allowsRecording: false,
-    }).catch((error) => {
-      console.error('Failed to configure audio mode:', error);
-    });
+    void configurePlaybackAudio();
   }, []);
 
   // Load and play audio when surah or reciter changes
@@ -232,6 +225,7 @@ export default function QuranPlayerScreen() {
     try {
       const localUri = await getLocalSurahAudioUri(selectedReciter.id, selectedSurah.id);
       const url = localUri ?? getSurahAudioUrl(selectedReciter.id, selectedSurah.id);
+      await configurePlaybackAudio();
       player.replace({ uri: url });
       player.play();
       // Re-apply metadata after replacing track to keep lock screen controls active on auto-next.
