@@ -26,6 +26,11 @@ import {
 } from '../utils/athanNotifications';
 import { getAthanDebugTrace, type AthanDebugTrace } from '../services/prayerTimesService';
 import { athanContent } from '../services/athanScheduler';
+import {
+  countLiveCountdowns,
+  isLiveCountdownSupported,
+  startLiveCountdown,
+} from '../services/liveCountdownService';
 import { countAthanAlarms, scheduleAthanAlarm, shouldRingAthanAsAlarm } from '../services/athanAlarmService';
 
 type Prayer = {
@@ -287,6 +292,21 @@ export default function AthanDiagnosticsScreen({ route }: any) {
   const [debugTrace, setDebugTrace] = useState<AthanDebugTrace | null>(null);
   const [soundTestStatus, setSoundTestStatus] = useState<string | null>(null);
 
+  const [countdownStatus, setCountdownStatus] = useState<string | null>(null);
+
+  // Two-minute countdown, shown after `delaySeconds`, to check how it looks and ends
+  const testCountdown = async (delaySeconds: number) => {
+    try {
+      const start = new Date(Date.now() + delaySeconds * 1000);
+      await startLiveCountdown('Test Prayer', start, new Date(start.getTime() + 120_000));
+      setCountdownStatus(
+        delaySeconds ? `Lock your phone; it appears in ${delaySeconds}s.` : 'Started. Lock your phone to see it.',
+      );
+    } catch (testError) {
+      setCountdownStatus(`Failed: ${testError instanceof Error ? testError.message : String(testError)}`);
+    }
+  };
+
   const expectedUpcoming = useMemo<UpcomingPrayer[]>(() => {
     if (prayers.length === 0) return [];
 
@@ -495,6 +515,18 @@ export default function AthanDiagnosticsScreen({ route }: any) {
             <Text style={styles.refreshButtonText}>Test Athan Sound ({TEST_DELAY_SECONDS}s)</Text>
           </TouchableOpacity>
           {soundTestStatus ? <Text style={styles.statusHint}>{soundTestStatus}</Text> : null}
+          {isLiveCountdownSupported() ? (
+            <>
+              <TouchableOpacity style={styles.refreshButton} onPress={() => testCountdown(0)}>
+                <Text style={styles.refreshButtonText}>Test Countdown Now</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.refreshButton} onPress={() => testCountdown(60)}>
+                <Text style={styles.refreshButtonText}>Test Countdown in 1 Minute</Text>
+              </TouchableOpacity>
+              <Text style={styles.statusHint}>Countdowns waiting or showing: {countLiveCountdowns()}</Text>
+              {countdownStatus ? <Text style={styles.statusHint}>{countdownStatus}</Text> : null}
+            </>
+          ) : null}
         </View>
 
         {debugTrace ? (

@@ -21,6 +21,7 @@ import {
   scheduleAthanAlarm,
   shouldRingAthanAsAlarm,
 } from './athanAlarmService';
+import { scheduleLiveCountdowns } from './liveCountdownService';
 import { schedulePrePrayerReminders } from './prayerCountdownService';
 import {
   PRAYER_NAMES,
@@ -195,6 +196,7 @@ async function replaceAthanNotifications(
 
     const asAlarm = await shouldRingAthanAsAlarm();
     const now = new Date();
+    const upcoming: { name: string; date: Date }[] = [];
     for (const prayer of prayers) {
       if (!prayer.enabled) continue;
 
@@ -205,6 +207,7 @@ async function replaceAthanNotifications(
         const date = dateKeyToLocalDate(day.dateKey, parsed.hour, parsed.minute);
         if (date <= now) continue;
 
+        upcoming.push({ name: prayer.name, date });
         trace.attempted += 1;
         try {
           const content = athanContent(prayer.name);
@@ -235,6 +238,9 @@ async function replaceAthanNotifications(
         }
       }
     }
+
+    // Never let the countdown get in the way of the athan
+    await scheduleLiveCountdowns(upcoming).catch((error) => console.warn('Failed to schedule countdowns:', error));
 
     const reminderDate = new Date(now);
     reminderDate.setDate(reminderDate.getDate() + Math.max(days.length - 1, 0));

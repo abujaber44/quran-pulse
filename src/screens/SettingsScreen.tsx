@@ -27,6 +27,13 @@ import {
   requestAthanAlarmPermission,
   setAthanAlarmEnabled,
 } from '../services/athanAlarmService';
+import {
+  clearLiveCountdowns,
+  isLiveCountdownAllowed,
+  isLiveCountdownEnabled,
+  isLiveCountdownSupported,
+  setLiveCountdownEnabled,
+} from '../services/liveCountdownService';
 import { refreshAthanSchedule } from '../services/athanScheduler';
 import { hasAiConsent, requestAiConsent, setAiConsent, subscribeAiConsent, PRIVACY_POLICY_URL } from '../services/aiConsent';
 
@@ -57,6 +64,18 @@ export default function SettingsScreen({ navigation }: any) {
   // Turning it on shows the same disclosure as everywhere else
   const toggleAi = (enabled: boolean) => {
     void (enabled ? requestAiConsent(lang) : setAiConsent(false));
+  };
+
+  const countdownSupported = isLiveCountdownSupported();
+  const [liveCountdown, setLiveCountdown] = useState(false);
+  useEffect(() => {
+    isLiveCountdownEnabled().then(setLiveCountdown);
+  }, []);
+  const toggleLiveCountdown = async (enabled: boolean) => {
+    setLiveCountdown(enabled);
+    await setLiveCountdownEnabled(enabled);
+    if (!enabled) await clearLiveCountdowns(true);
+    await refreshAthanSchedule();
   };
 
   const alarmSupported = isAthanAlarmSupported();
@@ -394,6 +413,28 @@ export default function SettingsScreen({ navigation }: any) {
             </View>
             {athanAlarm && getAthanAlarmPermission() !== 'authorized' && (
               <Text style={styles.helperText}>{t.athanAlarmDenied}</Text>
+            )}
+          </View>
+        )}
+
+        {/* Lock Screen countdown: iOS 26+ only */}
+        {countdownSupported && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>{t.liveCountdown}</Text>
+            <Text style={styles.helperText}>{t.liveCountdownDesc}</Text>
+            <View style={styles.reminderRow}>
+              <Switch
+                value={liveCountdown}
+                onValueChange={toggleLiveCountdown}
+                trackColor={{ false: '#ccc', true: '#27ae60' }}
+                thumbColor={liveCountdown ? '#fff' : '#f4f3f4'}
+              />
+              <Text style={[styles.reminderStatus]}>
+                {liveCountdown ? t.liveCountdownOn : t.liveCountdownOff}
+              </Text>
+            </View>
+            {liveCountdown && !isLiveCountdownAllowed() && (
+              <Text style={styles.helperText}>{t.liveCountdownBlocked}</Text>
             )}
           </View>
         )}
