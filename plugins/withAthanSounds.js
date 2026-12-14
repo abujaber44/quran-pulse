@@ -31,13 +31,16 @@ const withAndroidSound = (config) =>
 const withIosSound = (config) =>
   withXcodeProject(config, (mod) => {
     const { projectRoot, platformProjectRoot, projectName } = mod.modRequest;
-    fs.copyFileSync(source(projectRoot, IOS_SOUND), path.join(platformProjectRoot, projectName, IOS_SOUND));
-    mod.modResults = IOSConfig.XcodeUtils.addResourceFileToGroup({
-      filepath: `${projectName}/${IOS_SOUND}`,
-      groupName: projectName,
-      project: mod.modResults,
-      isBuildFile: true,
-    });
+    // athan_test.wav is only for the diagnostics screen's test D
+    for (const file of [IOS_SOUND, 'athan_test.wav']) {
+      fs.copyFileSync(source(projectRoot, file), path.join(platformProjectRoot, projectName, file));
+      mod.modResults = IOSConfig.XcodeUtils.addResourceFileToGroup({
+        filepath: `${projectName}/${file}`,
+        groupName: projectName,
+        project: mod.modResults,
+        isBuildFile: true,
+      });
+    }
     return mod;
   });
 

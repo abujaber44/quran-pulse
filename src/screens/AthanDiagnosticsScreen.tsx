@@ -255,6 +255,16 @@ const formatDateExact = (date: Date | null): string => {
 
 const TEST_DELAY_SECONDS = 15;
 
+type SoundTest = 'default' | 'ordinary' | 'real' | 'other';
+const SOUND_TEST_LABELS: Record<SoundTest, string> = {
+  default: 'A: iPhone default sound',
+  ordinary: 'B: Athan, not time sensitive',
+  real: 'C: Athan, as at prayer time',
+  other: 'D: Athan, different file and format',
+};
+const IOS_SOUND_TESTS: SoundTest[] = ['default', 'ordinary', 'real', 'other'];
+const ANDROID_SOUND_TESTS: SoundTest[] = ['real'];
+
 export default function AthanDiagnosticsScreen({ route }: any) {
   // Opened via the hidden Settings long-press with no params — fall back to
   // the saved prayer city. The prayers list (enabled flags) is only used for
@@ -407,18 +417,24 @@ export default function AthanDiagnosticsScreen({ route }: any) {
   // Fires a notification through the real athan channel a few seconds from
   // now, so channel sound can be verified immediately after installing a
   // build instead of waiting for the next prayer time.
-  const testAthanSound = useCallback(async () => {
+  // Each variant changes one thing, to find which one iOS stays silent for
+  const testAthanSound = useCallback(async (variant: SoundTest = 'real') => {
     try {
       setSoundTestStatus('Scheduling test notification...');
+      // Same content as a real athan. A different title and source keep a
+      // schedule refresh from cancelling it before it fires.
+      const content: Notifications.NotificationContentInput = {
+        ...athanContent('Test'),
+        title: `Athan Sound Test: ${SOUND_TEST_LABELS[variant]}`,
+        data: { source: 'athan-test' },
+      };
+      if (variant === 'default') content.sound = true;
+      if (variant === 'default' || variant === 'ordinary') delete content.interruptionLevel;
+      if (variant === 'other') content.sound = 'athan_test.wav';
+
       await Notifications.scheduleNotificationAsync({
-        identifier: 'athan-sound-test',
-        // Same content as a real athan. A different title and source keep a
-        // schedule refresh from cancelling it before it fires.
-        content: {
-          ...athanContent('Test'),
-          title: 'Athan Sound Test',
-          data: { source: 'athan-test' },
-        },
+        identifier: `athan-sound-test-${variant}`,
+        content,
         trigger:
           Platform.OS === 'android'
             ? {
@@ -431,9 +447,7 @@ export default function AthanDiagnosticsScreen({ route }: any) {
                 seconds: TEST_DELAY_SECONDS,
               },
       });
-      setSoundTestStatus(
-        `Lock your phone now. The athan should sound in ${TEST_DELAY_SECONDS} seconds.`
-      );
+      setSoundTestStatus(`Lock your phone now. "${SOUND_TEST_LABELS[variant]}" arrives in ${TEST_DELAY_SECONDS} seconds.`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setSoundTestStatus(`Test failed to schedule: ${message}`);
@@ -482,9 +496,13 @@ export default function AthanDiagnosticsScreen({ route }: any) {
               iPhone setting “Sounds” for Quran Pulse: {iosSoundAllowed ? 'on' : 'OFF — turn it on in Settings > Notifications'}
             </Text>
           ) : null}
-          <TouchableOpacity style={styles.soundTestButton} onPress={() => void testAthanSound()}>
-            <Text style={styles.refreshButtonText}>Test Athan Sound ({TEST_DELAY_SECONDS}s)</Text>
-          </TouchableOpacity>
+          {(Platform.OS === 'ios' ? IOS_SOUND_TESTS : ANDROID_SOUND_TESTS).map((variant) => (
+            <TouchableOpacity key={variant} style={styles.soundTestButton} onPress={() => void testAthanSound(variant)}>
+              <Text style={styles.refreshButtonText}>
+                {SOUND_TEST_LABELS[variant]} ({TEST_DELAY_SECONDS}s)
+              </Text>
+            </TouchableOpacity>
+          ))}
           {soundTestStatus ? <Text style={styles.statusHint}>{soundTestStatus}</Text> : null}
         </View>
 
