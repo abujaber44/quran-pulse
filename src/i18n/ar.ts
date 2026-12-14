@@ -518,6 +518,8 @@ export default {
   athanAlarmOff: 'المنبّه متوقف',
   fullAthanPlaying: 'يُرفع الأذان الآن',
   fullAthanStop: 'إيقاف',
+  fullAthanDone: 'تم',
+  athanDuaTitle: 'دعاء ما بعد الأذان',
   actionTranslation: 'الترجمة',
   actionTafsir: 'التفسير',
   actionWords: 'الكلمات',

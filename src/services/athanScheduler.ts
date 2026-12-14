@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 
 import {
   ATHAN_CHANNEL_ID,
+  ATHAN_DUA,
   ATHAN_IOS_SOUND,
   ATHAN_NOTIFICATION_ID_PREFIX,
   ATHAN_NOTIFICATION_TITLE_PREFIX,
@@ -161,7 +162,7 @@ const dateTrigger = (date: Date, channelId: string): Notifications.NotificationT
 export function athanContent(prayerName: string): Notifications.NotificationContentInput {
   return {
     title: `${ATHAN_NOTIFICATION_TITLE_PREFIX} ${prayerName}`,
-    body: '🕌 اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ، آتِ مُحَمَّداً الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَاماً مَحْمُوداً الَّذِي وَعَدْتَهُ، إَنَّكَ لَا تُخْلِفُ الْمِيعَادَ',
+    body: `🕌 ${ATHAN_DUA}`,
     priority: Notifications.AndroidNotificationPriority.HIGH,
     vibrate: [0, 250, 250, 250],
     data: { source: 'athan', prayerName },

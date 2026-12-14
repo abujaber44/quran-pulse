@@ -518,6 +518,8 @@ export default {
   athanAlarmOff: 'Alarm Off',
   fullAthanPlaying: 'Playing the athan',
   fullAthanStop: 'Stop',
+  fullAthanDone: 'Done',
+  athanDuaTitle: 'Du’a after the athan',
   actionTranslation: 'Translation',
   actionTafsir: 'Tafseer',
   actionWords: 'Words',

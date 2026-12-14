@@ -58,7 +58,8 @@ export function handleNotificationResponse(
     (source === 'athan' || source === 'athan-test') &&
     isWithinFullAthanWindow(response.notification.date, Date.now())
   ) {
-    playFullAthan().catch((error) => console.warn('Full athan failed to play:', error));
+    const prayerName = typeof data.prayerName === 'string' ? data.prayerName : '';
+    playFullAthan(prayerName, response.notification.date).catch((error) => console.warn('Full athan failed to play:', error));
   }
 
   if (source === 'friday-kahf') {
@@ -69,7 +70,7 @@ export function handleNotificationResponse(
     navigate('MemorizeUnderstand');
     return;
   }
-  if (source === 'athan' || source === 'pre-prayer' || targetScreen === 'PrayerTimes') {
+  if (source === 'athan' || source === 'athan-test' || source === 'pre-prayer' || targetScreen === 'PrayerTimes') {
     navigate('PrayerTimes');
   }
 }

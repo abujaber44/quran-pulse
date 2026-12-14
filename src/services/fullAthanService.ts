@@ -4,37 +4,55 @@ import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { configurePlaybackAudio } from './audioMode';
 import { FULL_ATHAN_SOURCE } from './fullAthanSource';
 
-type Listener = (playing: boolean) => void;
-
-let player: AudioPlayer | null = null;
-const listeners = new Set<Listener>();
-
-const notify = () => listeners.forEach((listener) => listener(player !== null));
-
-export function subscribeFullAthan(listener: Listener): () => void {
-  listeners.add(listener);
-  listener(player !== null); // a tap that launched the app comes before the UI
-  return () => void listeners.delete(listener);
+export interface FullAthanState {
+  status: 'idle' | 'playing' | 'finished'; // finished: the du'a is still on screen
+  prayerName: string;
+  at: number; // when the athan notification arrived
 }
 
-export function stopFullAthan(): void {
+type Listener = (state: FullAthanState) => void;
+
+let player: AudioPlayer | null = null;
+let state: FullAthanState = { status: 'idle', prayerName: '', at: 0 };
+const listeners = new Set<Listener>();
+
+function setState(next: FullAthanState): void {
+  state = next;
+  listeners.forEach((listener) => listener(state));
+}
+
+function releasePlayer(): void {
   if (!player) return;
   const current = player;
   player = null;
   current.pause();
   current.remove();
-  notify();
 }
 
-export async function playFullAthan(): Promise<void> {
+export function subscribeFullAthan(listener: Listener): () => void {
+  listeners.add(listener);
+  listener(state); // a tap that launched the app comes before the UI
+  return () => void listeners.delete(listener);
+}
+
+/** Stop, or Done once it has finished. */
+export function stopFullAthan(): void {
+  releasePlayer();
+  if (state.status !== 'idle') setState({ ...state, status: 'idle' });
+}
+
+export async function playFullAthan(prayerName: string, at: number): Promise<void> {
   if (FULL_ATHAN_SOURCE === null) return;
   await configurePlaybackAudio();
-  stopFullAthan();
+  releasePlayer();
   const next = createAudioPlayer(FULL_ATHAN_SOURCE);
   next.addListener('playbackStatusUpdate', (status) => {
-    if (status.didJustFinish && player === next) stopFullAthan();
+    if (status.didJustFinish && player === next) {
+      releasePlayer();
+      setState({ ...state, status: 'finished' });
+    }
   });
   player = next;
   next.play();
-  notify();
+  setState({ status: 'playing', prayerName, at });
 }

@@ -425,7 +425,7 @@ export default function AthanDiagnosticsScreen({ route }: any) {
         content: {
           ...athanContent('Test'),
           title: 'Athan Sound Test',
-          data: { source: 'athan-test' },
+          data: { source: 'athan-test', prayerName: 'Test' },
         },
         trigger:
           Platform.OS === 'android'

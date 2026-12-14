@@ -19,6 +19,8 @@ export const ATHAN_REMINDER_CHANNEL_ID = 'athan-refresh-reminders-v1';
 // referencing the full 196s file would silently fall back to the default tone.
 export const ATHAN_IOS_SOUND = 'athan_ios.caf';
 export const ATHAN_NOTIFICATION_ID_PREFIX = 'athan-prayer-';
+// The du'a said after the athan: the notification body, and shown when the full athan ends
+export const ATHAN_DUA = 'اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ، آتِ مُحَمَّداً الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَاماً مَحْمُوداً الَّذِي وَعَدْتَهُ، إَنَّكَ لَا تُخْلِفُ الْمِيعَادَ';
 export const ATHAN_NOTIFICATION_TITLE_PREFIX = 'حان الآن موعد صلاة';
 export const ATHAN_REFRESH_REMINDER_ID = 'athan-refresh-reminder';
 export const ATHAN_SCHEDULE_WINDOW_DAYS = 7;
