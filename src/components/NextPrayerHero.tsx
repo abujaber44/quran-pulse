@@ -42,7 +42,8 @@ export default function NextPrayerHero({ onPress }: { onPress: () => void }) {
         setNow(Date.now());
         // When the countdown crosses zero, advance to the following prayer
         const current = nextRef.current;
-        if (current && current.at.getTime() <= Date.now()) {
+        // With no schedule yet, keep looking: it may still be being written
+        if (!current || current.at.getTime() <= Date.now()) {
           void load();
         }
       }, 1000);

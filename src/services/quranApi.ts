@@ -1,27 +1,25 @@
 import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { readOffline, writeOffline } from './offlineCache';
 
 const BASE_URL = 'https://api.quran.com/api/v4';
 
 // Quran text, translations, and tafsir never change — cache them forever after
 // first fetch so the app works offline and repeat loads are instant.
-const OFFLINE_PREFIX = '@qp_offline:';
 
 async function cacheFirst<T>(
   key: string,
   fetcher: () => Promise<T>,
   isCacheable?: (value: T) => boolean
 ): Promise<T> {
-  const fullKey = OFFLINE_PREFIX + key;
   try {
-    const raw = await AsyncStorage.getItem(fullKey);
+    const raw = await readOffline(key);
     if (raw) return JSON.parse(raw) as T;
   } catch {
     // Cache read is best effort — fall through to the network
   }
   const value = await fetcher();
   if (value !== null && value !== undefined && (!isCacheable || isCacheable(value))) {
-    AsyncStorage.setItem(fullKey, JSON.stringify(value)).catch(() => {});
+    void writeOffline(key, JSON.stringify(value));
   }
   return value;
 }
@@ -332,9 +330,9 @@ export const fetchTafseer = async (
   signal?: AbortSignal,
   tafsirSlug: string = 'ar-tafsir-muyassar'
 ) => {
-  const cacheKey = `${OFFLINE_PREFIX}tafsir:${tafsirSlug}:${surahId}:${ayahNum}`;
+  const cacheKey = `tafsir:${tafsirSlug}:${surahId}:${ayahNum}`;
   try {
-    const cached = await AsyncStorage.getItem(cacheKey);
+    const cached = await readOffline(cacheKey);
     if (cached) return cached;
   } catch {
     // Cache read is best effort — fall through to the network
@@ -353,7 +351,7 @@ export const fetchTafseer = async (
     const data = await response.json();
     const text = data.text;
     if (text) {
-      AsyncStorage.setItem(cacheKey, text).catch(() => {});
+      void writeOffline(cacheKey, text);
       return text;
     }
     return 'Tafseer not available for this verse.';
