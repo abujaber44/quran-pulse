@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -9,8 +9,7 @@ import {
   TextInput,
   TouchableWithoutFeedback,
 } from 'react-native';
-import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { configurePlaybackAudio } from '../services/audioMode';
+import { useSurahPlaylist } from '../hooks/useSurahPlaylist';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSettings } from '../context/SettingsContext';
 import { useThemedAlert } from '../context/ThemedAlertContext';
@@ -27,7 +26,6 @@ import { useLanguage } from '../i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { Alert } from 'react-native';
 import {
-  getLocalSurahAudioUri,
   getDownloadedSurahIds,
   downloadSurahAudio,
   deleteSurahAudio,
@@ -64,19 +62,14 @@ const SELECTED_RECITER_KEY = 'quran_pulse_selected_reciter';
 export default function QuranPlayerScreen() {
   const [allSurahs, setAllSurahs] = useState<Surah[]>([]);
   const [surahs, setSurahs] = useState<Surah[]>([]);
-  const [selectedSurah, setSelectedSurah] = useState<Surah | null>(null);
   const [selectedReciter, setSelectedReciter] = useState<Reciter>(RECITERS[0]);
   const [reciterModalVisible, setReciterModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [isLoading, setIsLoading] = useState(false);
   const [downloadedIds, setDownloadedIds] = useState<Set<number>>(new Set());
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [downloadPct, setDownloadPct] = useState(0);
   const flatListRef = useRef<FlatList>(null);
-  const player = useAudioPlayer(null, { updateInterval: 250 });
-  const playerStatus = useAudioPlayerStatus(player);
-
   const { settings } = useSettings();
   const { showAlert } = useThemedAlert();
   const { t } = useLanguage();
@@ -84,33 +77,14 @@ export default function QuranPlayerScreen() {
   const arabicNameFontSize = Math.max(18, settings.arabicFontSize - 10);
   const arabicFontFamily = resolveArabicFontFamily(settings.arabicFontFamily);
 
-  const applyLockScreenControls = useCallback((surah: Surah | null) => {
-    if (!surah) {
-      try {
-        player.setActiveForLockScreen(false);
-      } catch {
-        // Player may already be disposed during teardown.
-      }
-      return;
-    }
-
-    try {
-      player.setActiveForLockScreen(
-        true,
-        {
-          title: `${surah.id}. ${surah.name_simple}`,
-          artist: selectedReciter.name,
-          albumTitle: 'Quran Pulse',
-        },
-        {
-          showSeekBackward: true,
-          showSeekForward: true,
-        }
-      );
-    } catch (error) {
-      console.warn('Lock screen controls unavailable:', error);
-    }
-  }, [player, selectedReciter.name]);
+  const showLoadError = () =>
+    showAlert({ title: 'Error', message: 'Failed to load audio', variant: 'danger' });
+  const player = useSurahPlaylist(showLoadError);
+  const { surahId, status, play, showOnLockScreen } = player;
+  const selectedSurah = useMemo(
+    () => allSurahs.find((s) => s.id === surahId) ?? null,
+    [allSurahs, surahId],
+  );
 
   // Load surahs
   useEffect(() => {
@@ -195,127 +169,85 @@ export default function QuranPlayerScreen() {
     return () => clearTimeout(timer);
   }, [selectedSurah, surahs]);
 
-  // Configure background playback behavior
-  useEffect(() => {
-    void configurePlaybackAudio();
-  }, []);
-
-  // Load and play audio when surah or reciter changes
-  useEffect(() => {
-    if (selectedSurah) {
-      void loadAndPlayAudio();
-    }
-  }, [selectedSurah, selectedReciter]);
+  const playSurah = useCallback(
+    async (id: number, reciterId = selectedReciter.id) => {
+      try {
+        await play(reciterId, id);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        logAudioEvent('surah', 'load_error', message);
+        console.error('Audio error:', error);
+        showAlert({ title: 'Error', message: 'Failed to load audio', variant: 'danger' });
+      }
+    },
+    [play, selectedReciter.id, showAlert],
+  );
 
   // Refresh downloaded-surah set when the reciter changes
   useEffect(() => {
     getDownloadedSurahIds(selectedReciter.id).then(setDownloadedIds);
   }, [selectedReciter.id]);
 
-  // Activate lock-screen controls for current surah
+  // Keep the lock screen title in step with the surah that is playing
   useEffect(() => {
-    applyLockScreenControls(selectedSurah);
-  }, [applyLockScreenControls, selectedSurah]);
-
-  const loadAndPlayAudio = async () => {
-    if (!selectedSurah) return;
-
-    logAudioEvent('surah', 'load_start', `surah=${selectedSurah.id} reciter=${selectedReciter.id}`);
-    setIsLoading(true);
-    try {
-      const localUri = await getLocalSurahAudioUri(selectedReciter.id, selectedSurah.id);
-      const url = localUri ?? getSurahAudioUrl(selectedReciter.id, selectedSurah.id);
-      await configurePlaybackAudio();
-      player.replace({ uri: url });
-      player.play();
-      // Re-apply metadata after replacing track to keep lock screen controls active on auto-next.
-      applyLockScreenControls(selectedSurah);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      logAudioEvent('surah', 'load_error', message);
-      console.error('Audio error:', error);
-      showAlert({
-        title: 'Error',
-        message: 'Failed to load audio',
-        variant: 'danger',
+    if (selectedSurah) {
+      showOnLockScreen({
+        title: `${selectedSurah.id}. ${selectedSurah.name_simple}`,
+        artist: selectedReciter.name,
       });
-    } finally {
-      setIsLoading(false);
+    }
+  }, [selectedSurah, selectedReciter.name, showOnLockScreen, status?.isLoaded]);
+
+  const selectSurah = (surah: Surah) => {
+    if (surah.id !== surahId) {
+      void playSurah(surah.id);
     }
   };
 
-  const togglePlayPause = async () => {
-    if (!selectedSurah) {
-      return;
-    }
-
-    if (!playerStatus.isLoaded) {
-      await loadAndPlayAudio();
-      return;
-    }
-
-    if (playerStatus.playing) {
+  const togglePlayPause = () => {
+    if (!selectedSurah) return;
+    if (player.hasFailed()) {
+      void playSurah(selectedSurah.id);
+    } else if (status?.playing) {
       player.pause();
     } else {
-      player.play();
+      player.resume();
     }
   };
 
   const handlePrevious = () => {
-    if (!selectedSurah) return;
-    const index = allSurahs.findIndex(s => s.id === selectedSurah.id);
-    if (index > 0) {
-      setSelectedSurah(allSurahs[index - 1]);
+    if (surahId && surahId > 1) {
+      void playSurah(surahId - 1);
     }
   };
 
   const handleNext = () => {
-    if (!selectedSurah) return;
-    const index = allSurahs.findIndex(s => s.id === selectedSurah.id);
-    if (index < allSurahs.length - 1) {
-      setSelectedSurah(allSurahs[index + 1]);
+    if (surahId && surahId < allSurahs.length) {
+      void playSurah(surahId + 1);
     }
   };
-
-  // Auto-advance to next surah when playback finishes
-  useEffect(() => {
-    if (playerStatus.didJustFinish) {
-      logAudioEvent('surah', 'finished', selectedSurah ? `surah=${selectedSurah.id}` : undefined);
-      handleNext();
-    }
-  }, [playerStatus.didJustFinish, handleNext, selectedSurah]);
 
   // Track playing/paused transitions to help diagnose silent background stops
   const lastLoggedSurahPlayingRef = useRef<boolean | null>(null);
   useEffect(() => {
-    if (!selectedSurah) {
+    if (!surahId || !status) {
       lastLoggedSurahPlayingRef.current = null;
       return;
     }
-    if (playerStatus.playing !== lastLoggedSurahPlayingRef.current) {
-      lastLoggedSurahPlayingRef.current = playerStatus.playing;
+    if (status.playing !== lastLoggedSurahPlayingRef.current) {
+      lastLoggedSurahPlayingRef.current = status.playing;
       logAudioEvent(
         'surah',
-        playerStatus.playing ? 'playing' : 'paused',
-        `surah=${selectedSurah.id} loaded=${playerStatus.isLoaded}`
+        status.playing ? 'playing' : 'paused',
+        `surah=${surahId} loaded=${status.isLoaded}`,
       );
     }
-  }, [playerStatus.playing, playerStatus.isLoaded, selectedSurah]);
+  }, [status, surahId]);
 
   const seekTo = async (value: number) => {
-    if (playerStatus.isLoaded) {
+    if (status?.isLoaded) {
       await player.seekTo(value / 1000);
     }
-  };
-
-  const closePlayer = () => {
-    try {
-      player.pause();
-    } catch {
-      // Ignore stale player state.
-    }
-    applyLockScreenControls(null);
-    setSelectedSurah(null);
   };
 
   const clearSearch = () => {
@@ -328,6 +260,9 @@ export default function QuranPlayerScreen() {
       onPress={() => {
         setSelectedReciter(item);
         setReciterModalVisible(false);
+        if (surahId && item.id !== selectedReciter.id) {
+          void playSurah(surahId, item.id);
+        }
       }}
     >
       <Text style={styles.reciterModalText}>{item.name}</Text>
@@ -370,7 +305,7 @@ export default function QuranPlayerScreen() {
         styles.surahItem,
         selectedSurah?.id === item.id && styles.selectedSurahItem,
       ]}
-      onPress={() => setSelectedSurah(item)}
+      onPress={() => selectSurah(item)}
     >
       <Text style={styles.surahNumber}>{item.id}</Text>
       <View style={styles.surahNameWrap}>
@@ -452,21 +387,19 @@ export default function QuranPlayerScreen() {
           badgeLabel={String(selectedSurah.id)}
           title={t.nowPlaying}
           subtitle={selectedSurah.name_simple}
-          currentMs={(playerStatus.currentTime || 0) * 1000}
-          durationMs={(playerStatus.duration || 0) * 1000}
-          isPlaying={!!playerStatus.playing}
-          isBusy={isLoading}
+          currentMs={(status?.currentTime || 0) * 1000}
+          durationMs={(status?.duration || 0) * 1000}
+          isPlaying={!!status?.playing}
+          isBusy={player.isStarting}
           disablePrev={selectedSurah.id === 1}
           disableNext={selectedSurah.id === 114}
           onPrev={handlePrevious}
           onNext={handleNext}
-          onTogglePlay={() => {
-            void togglePlayPause();
-          }}
+          onTogglePlay={togglePlayPause}
           onSeek={(value) => {
             void seekTo(value);
           }}
-          onClose={closePlayer}
+          onClose={player.stop}
           layout="inline"
         />
       )}
