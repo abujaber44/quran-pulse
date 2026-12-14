@@ -152,6 +152,21 @@ const dateTrigger = (date: Date, channelId: string): Notifications.NotificationT
   ...(Platform.OS === 'android' ? { channelId } : {}),
 });
 
+/** What every athan notification carries. The diagnostics sound test sends the same. */
+export function athanContent(prayerName: string): Notifications.NotificationContentInput {
+  return {
+    title: `${ATHAN_NOTIFICATION_TITLE_PREFIX} ${prayerName}`,
+    body: '🕌 اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ، آتِ مُحَمَّداً الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَاماً مَحْمُوداً الَّذِي وَعَدْتَهُ، إَنَّكَ لَا تُخْلِفُ الْمِيعَادَ',
+    priority: Notifications.AndroidNotificationPriority.HIGH,
+    vibrate: [0, 250, 250, 250],
+    data: { source: 'athan', prayerName },
+    // iOS has no channels, so the sound is set per notification (a 29s clip;
+    // see ATHAN_IOS_SOUND). On Android it comes from the channel: setting it
+    // here too throws and silently drops every athan.
+    ...(Platform.OS === 'ios' ? { sound: ATHAN_IOS_SOUND, interruptionLevel: 'timeSensitive' as const } : {}),
+  };
+}
+
 async function replaceAthanNotifications(
   prayers: AthanPrayer[],
   days: PrayerScheduleDay[],
@@ -183,21 +198,7 @@ async function replaceAthanNotifications(
 
         trace.attempted += 1;
         try {
-          const content: Notifications.NotificationContentInput = {
-            title: `${ATHAN_NOTIFICATION_TITLE_PREFIX} ${prayer.name}`,
-            body: '🕌 اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ، آتِ مُحَمَّداً الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَاماً مَحْمُوداً الَّذِي وَعَدْتَهُ، إَنَّكَ لَا تُخْلِفُ الْمِيعَادَ',
-            priority: Notifications.AndroidNotificationPriority.HIGH,
-            vibrate: [0, 250, 250, 250],
-            data: { source: 'athan', prayerName: prayer.name },
-          };
-
-          if (Platform.OS === 'ios') {
-            // iOS has no channels, so the sound is set per notification (a 29s
-            // clip; see ATHAN_IOS_SOUND). On Android it comes from the channel:
-            // setting it here too throws and silently drops every athan.
-            content.sound = ATHAN_IOS_SOUND;
-            content.interruptionLevel = 'timeSensitive';
-          }
+          const content = athanContent(prayer.name);
 
           await Notifications.scheduleNotificationAsync({
             identifier: buildAthanNotificationId(prayer.name, date),
