@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
+  BackHandler,
   Easing,
   Image,
   StyleSheet,
@@ -69,11 +70,16 @@ function Slideshow() {
             key={photo.credit}
             style={[StyleSheet.absoluteFill, { opacity: layers[i].opacity, transform: [{ scale: layers[i].scale }] }]}
           >
-            <Image source={photo.source} style={{ position: 'absolute', left, width: imageWidth, height: imageHeight }} />
+            <Image
+              source={photo.source}
+              fadeDuration={0}
+              style={{ position: 'absolute', left, width: imageWidth, height: imageHeight }} />
           </Animated.View>
         );
       })}
-      <Text style={styles.credit}>📷 {ATHAN_PHOTOS[index].credit} / Unsplash</Text>
+      <SafeAreaView style={styles.creditBar} pointerEvents="none">
+        <Text style={styles.credit}>📷 {ATHAN_PHOTOS[index].credit} / Unsplash</Text>
+      </SafeAreaView>
     </>
   );
 }
@@ -99,7 +105,18 @@ export default function FullAthanScreen() {
     else stopFullAthan();
   }, [playing, recitationPlaying, togglePlayPause]);
 
-  if (athan.status === 'idle') return null;
+  // Android's back button closes the athan, not the screen underneath
+  const visible = athan.status !== 'idle';
+  useEffect(() => {
+    if (!visible) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      stopFullAthan();
+      return true;
+    });
+    return () => back.remove();
+  }, [visible]);
+
+  if (!visible) return null;
 
   const names: Record<string, string> = {
     Fajr: t.fajr,
@@ -167,6 +184,7 @@ const styles = StyleSheet.create({
     backgroundColor: UI_COLORS.primary,
   },
   buttonText: { fontSize: 18, fontWeight: '700', color: UI_COLORS.white },
-  // Above the footer's gradient, out of the way of the button
-  credit: { position: 'absolute', bottom: 14, alignSelf: 'center', zIndex: 1, fontSize: 11, color: 'rgba(255,255,255,0.6)' },
+  // Above the footer's gradient, clear of the button and the system bar
+  creditBar: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', zIndex: 1 },
+  credit: { marginBottom: 14, fontSize: 11, color: 'rgba(255,255,255,0.6)' },
 });
