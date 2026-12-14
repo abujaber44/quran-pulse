@@ -38,12 +38,14 @@ export default function NextPrayerHero({ onPress }: { onPress: () => void }) {
       };
       void load();
 
+      let ticks = 0;
       const timer = setInterval(() => {
         setNow(Date.now());
+        ticks += 1;
         // When the countdown crosses zero, advance to the following prayer
         const current = nextRef.current;
         // With no schedule yet, keep looking: it may still be being written
-        if (!current || current.at.getTime() <= Date.now()) {
+        if (current ? current.at.getTime() <= Date.now() : ticks % 5 === 0) {
           void load();
         }
       }, 1000);

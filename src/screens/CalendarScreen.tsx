@@ -30,6 +30,7 @@ import {
   getUpcomingEvents,
   type UpcomingEvent,
 } from '../services/islamicEventsService';
+import { ON_THIS_DATE_REFLECTIONS, type OnThisDateReflection } from '../data/reflections';
 
 const API_BASE = 'https://api.aladhan.com/v1';
 const WEEKDAYS_FALLBACK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -52,13 +53,6 @@ type CalendarDay = {
   };
 };
 
-type OnThisDateReflection = {
-  title: string;
-  text: string;
-  source: string;
-  arabicText?: string;
-};
-
 type QuranInsightEdition = {
   text?: string;
   numberInSurah?: number;
@@ -72,39 +66,6 @@ type QuranInsightEdition = {
     englishName?: string;
   };
 };
-
-const ON_THIS_DATE_REFLECTIONS: OnThisDateReflection[] = [
-  {
-    title: 'Ayah Insight',
-    text: 'Consistent remembrance brings calm to the heart, even on busy days.',
-    source: 'Quran reflection',
-  },
-  {
-    title: 'Hadith Insight',
-    text: 'Small acts done regularly are beloved, so keep your worship steady.',
-    source: 'Hadith reflection',
-  },
-  {
-    title: 'Ayah Insight',
-    text: 'Patience with prayer and gratitude strengthens your daily rhythm.',
-    source: 'Quran reflection',
-  },
-  {
-    title: 'Hadith Insight',
-    text: 'Mercy toward others opens doors of mercy for you.',
-    source: 'Hadith reflection',
-  },
-  {
-    title: 'Ayah Insight',
-    text: 'When intentions are sincere, even simple deeds carry lasting value.',
-    source: 'Quran reflection',
-  },
-  {
-    title: 'Hadith Insight',
-    text: 'A believer benefits others through good speech, service, and character.',
-    source: 'Hadith reflection',
-  },
-];
 
 const toSingleLine = (value: string): string => value.replace(/\s+/g, ' ').trim();
 
