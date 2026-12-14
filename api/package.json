@@ -4,5 +4,9 @@
   "private": true,
   "dependencies": {
     "@anthropic-ai/sdk": "^0.52.0"
+  },
+  "devDependencies": {
+    "@vercel/node": "^40.0.0",
+    "typescript": "^7.0.2"
   }
 }

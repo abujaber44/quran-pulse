@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { chatHistory, guard, text } from './_lib/guard.js';
 
 const client = new Anthropic();
 
@@ -13,6 +14,8 @@ Guidelines:
 - If a question is outside your knowledge, say so honestly
 - Keep responses focused and concise (2-4 paragraphs)
 - You may reference related verses when relevant
+- Do not write Quranic Arabic from memory. Quote only the ayah text given to you, and cite other verses by surah:ayah number
+- You are not a mufti: for religious rulings, advise asking a qualified scholar
 - Respond entirely in English.`,
 
   ar: `أنت عالم إسلامي ومعلم قرآن ذو خبرة واسعة. أجب عن أسئلة الآيات القرآنية مستنداً إلى مصادر التفسير الكلاسيكية (ابن كثير، الطبري، القرطبي، السعدي).
@@ -23,50 +26,22 @@ Guidelines:
 - إذا كان السؤال خارج نطاق معرفتك، قل ذلك بصدق
 - اجعل الإجابات مركّزة وموجزة (2-4 فقرات)
 - يمكنك الإشارة إلى آيات ذات صلة عند الحاجة
+- لا تكتب نصاً قرآنياً من ذاكرتك. اقتبس فقط نص الآية المعطى لك، وأشر إلى الآيات الأخرى برقم السورة والآية
+- لست مفتياً: في الأحكام الشرعية انصح بسؤال عالم مؤهل
 - أجب بالكامل باللغة العربية.`,
 };
 
-interface ChatMessage {
-  role: 'user' | 'assistant';
-  content: string;
-}
-
-interface RequestBody {
-  surahName: string;
-  ayahNumber: number;
-  verseKey: string;
-  arabicText: string;
-  translation: string;
-  question: string;
-  conversationHistory: ChatMessage[];
-}
-
-const ipRequestCounts = new Map<string, { count: number; resetAt: number }>();
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const entry = ipRequestCounts.get(ip);
-
-  if (!entry || now > entry.resetAt) {
-    ipRequestCounts.set(ip, { count: 1, resetAt: now + 60_000 });
-    return false;
-  }
-
-  entry.count++;
-  return entry.count > 10;
-}
-
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
+  if (!guard(req, res, 'ask-ayah', 10)) return;
 
-  const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0] ?? 'unknown';
-  if (isRateLimited(ip)) {
-    return res.status(429).json({ error: 'Too many requests. Please try again later.' });
-  }
-
-  const { surahName, ayahNumber, verseKey, arabicText, translation, question, conversationHistory, lang } = req.body as RequestBody & { lang?: string };
+  const body = req.body as Record<string, unknown>;
+  const { lang } = body;
+  const surahName = text(body.surahName, 60);
+  const ayahNumber = text(body.ayahNumber, 4);
+  const verseKey = text(body.verseKey, 8);
+  const arabicText = text(body.arabicText, 5000);
+  const translation = text(body.translation, 5000);
+  const question = text(body.question, 600);
 
   if (!question || !verseKey) {
     return res.status(400).json({ error: 'Missing required fields: question, verseKey' });
@@ -78,10 +53,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const messages: Anthropic.MessageParam[] = [
     { role: 'user', content: contextPrompt },
     { role: 'assistant', content: lang === 'ar' ? 'فهمت. سأجيب عن أسئلة هذه الآية مستنداً إلى التفسير الكلاسيكي.' : 'I understand. I will answer questions about this ayah grounding my responses in classical tafsir.' },
-    ...conversationHistory.map((msg) => ({
-      role: msg.role as 'user' | 'assistant',
-      content: msg.content,
-    })),
+    ...chatHistory(body.conversationHistory),
     { role: 'user', content: question },
   ];
 

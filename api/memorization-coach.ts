@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { guard, text } from './_lib/guard.js';
 
 const client = new Anthropic();
 
@@ -20,7 +21,6 @@ function getSystemPrompt(lang: string) {
 1. "identify_surah" — اعرض جزءاً من آية واسأل من أي سورة (٤ خيارات). لا تستخدم هذا النوع أبداً إذا كانت جميع الآيات من سورة واحدة — الإجابة معروفة سلفاً
 2. "next_ayah" — اعرض آية واسأل ماذا يأتي بعدها (إن وُجدت آيات متتالية)
 3. "fill_blank" — اعرض آية مع كلمة محذوفة "___" وأعطِ ٤ خيارات
-4. "correct_wording" — اعرض ٤ صيغ كاملة للآية، واحدة فقط مطابقة تماماً للنص المعطى والباقي بتغييرات دقيقة في كلمة أو كلمتين (على غرار المتشابهات) — ضع صيغ الآية في options واترك ayahText فارغاً لهذا النوع. للآيات الطويلة (أكثر من ٢٠ كلمة) استخدم مقطعاً مكتمل المعنى من الآية بدلاً من نصها الكامل حتى تبقى الخيارات قصيرة
 
 كل سؤال يجب أن يحتوي:
 - type: "identify_surah" | "next_ayah" | "fill_blank"
@@ -50,7 +50,6 @@ Question types:
 1. "identify_surah" — Show part of a verse in Arabic, ask which surah it's from (4 options, 1 correct). NEVER use this type when all verses are from a single surah — the answer is already known
 2. "next_ayah" — Show a verse in Arabic, ask what comes next in Arabic (if consecutive verses exist in the list)
 3. "fill_blank" — Show the Arabic verse with a key word replaced by "___", give 4 Arabic word options
-4. "correct_wording" — Give 4 full Arabic versions of an ayah; exactly one matches the provided text, the others differ subtly by one or two words (mutashabihat-style). Put the versions in options and leave ayahText empty for this type. For long ayahs (over ~20 words) use a self-contained excerpt of the ayah instead of the full text so options stay short
 
 Each question must have:
 - type: "identify_surah" | "next_ayah" | "fill_blank"
@@ -80,57 +79,40 @@ interface HistoryInput {
   timestamp: number;
 }
 
-const ipRequestCounts = new Map<string, { count: number; resetAt: number }>();
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const entry = ipRequestCounts.get(ip);
-  if (!entry || now > entry.resetAt) {
-    ipRequestCounts.set(ip, { count: 1, resetAt: now + 60_000 });
-    return false;
-  }
-  entry.count++;
-  return entry.count > 10;
-}
-
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
+  if (!guard(req, res, 'quiz', 10)) return;
 
-  const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0] ?? 'unknown';
-  if (isRateLimited(ip)) {
-    return res.status(429).json({ error: 'Too many requests. Please try again later.' });
-  }
-
-  const { bookmarks, history, lang, scope } = req.body as {
+  const body = req.body as {
     bookmarks?: BookmarkInput[];
     history?: HistoryInput[];
     lang?: string;
     scope?: { type?: string; surahCount?: number };
   };
+  const { lang, scope } = body;
+  const bookmarks = Array.isArray(body.bookmarks) ? body.bookmarks.slice(0, 30) : [];
+  const history = Array.isArray(body.history) ? body.history.slice(-100) : [];
 
-  if (!bookmarks || bookmarks.length < 1) {
+  if (bookmarks.length < 1) {
     return res.status(400).json({ error: 'At least 1 memorized ayah is needed for a quiz.' });
   }
 
   const versesContext = bookmarks
-    .map((b) => `- ${b.surahName} ${b.surahId}:${b.ayahNum} — "${b.ayahText}" (${b.translation})`)
+    .map((b) => `- ${text(b?.surahName, 60)} ${text(b?.surahId, 4)}:${text(b?.ayahNum, 4)} — "${text(b?.ayahText, 2500)}" (${text(b?.translation, 500)})`)
     .join('\n');
 
   let scopeContext = '';
   if (scope?.surahCount === 1) {
     scopeContext =
       lang === 'ar'
-        ? '\n\nجميع الآيات من سورة واحدة — لا تستخدم أسئلة "identify_surah" إطلاقاً؛ ركّز على fill_blank و next_ayah و correct_wording.'
-        : '\n\nAll verses are from a SINGLE surah — do NOT use any "identify_surah" questions; focus on fill_blank, next_ayah, and correct_wording instead.';
+        ? '\n\nجميع الآيات من سورة واحدة — لا تستخدم أسئلة "identify_surah" إطلاقاً؛ ركّز على fill_blank و next_ayah .'
+        : '\n\nAll verses are from a SINGLE surah — do NOT use any "identify_surah" questions; focus on fill_blank, next_ayah instead.';
   }
 
   let historyContext = '';
-  if (history && history.length > 0) {
+  if (history.length > 0) {
     const weakVerses = history
-      .filter((h) => !h.correct)
-      .map((h) => h.verseKey);
+      .filter((h) => !h?.correct)
+      .map((h) => text(h?.verseKey, 8));
     if (weakVerses.length > 0) {
       historyContext = `\n\nThe user has previously gotten these verses WRONG — prioritize them: ${weakVerses.join(', ')}`;
     }
@@ -139,9 +121,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const response = await client.messages.create({
       model: 'claude-haiku-4-5',
-      // Long-surah quizzes with correct_wording questions (4 full ayah
-      // variants each) easily exceeded 2048 output tokens, truncating the
-      // JSON mid-array and failing every parse.
+      // Long-surah quizzes exceeded 2048 output tokens, truncating the JSON
+      // mid-array and failing every parse.
       max_tokens: 8192,
       system: getSystemPrompt(lang ?? 'en'),
       messages: [
@@ -155,9 +136,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
 
     const textBlock = response.content.find((b): b is Anthropic.TextBlock => b.type === 'text');
-    const text = textBlock?.text ?? '[]';
+    const reply = textBlock?.text ?? '[]';
 
-    const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+    const cleaned = reply.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
 
     let questions;
     try {
@@ -177,14 +158,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         questions = [];
       }
       if (!Array.isArray(questions) || questions.length === 0) {
-        console.error('Failed to parse AI response:', text.slice(0, 500));
+        console.error('Failed to parse AI response:', reply.slice(0, 500));
         questions = [];
       }
     }
 
     const validated = (questions as any[]).filter(
       (q: any) =>
-        typeof q.type === 'string' &&
+        ['identify_surah', 'next_ayah', 'fill_blank'].includes(q.type) &&
         typeof q.prompt === 'string' &&
         Array.isArray(q.options) &&
         q.options.length >= 2 &&

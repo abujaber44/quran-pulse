@@ -397,7 +397,6 @@ export default function SurahScreen({ route }: any) {
     memorizationMode,
     toggleMemorizationMode,
     stopListening,
-    sound,
   } = useAudio();
 
   const { settings } = useSettings();

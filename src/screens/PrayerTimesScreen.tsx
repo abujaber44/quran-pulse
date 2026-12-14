@@ -24,17 +24,13 @@ import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 import GlassBackground from '../components/GlassBackground';
 import ScreenIntroTile from '../components/ScreenIntroTile';
 import { canScheduleExactAlarms, openExactAlarmSettings } from '../services/exactAlarmService';
+import { ATHAN_SCHEDULE_WINDOW_DAYS } from '../utils/athanNotifications';
 import {
-  ATHAN_CHANNEL_ID,
-  ATHAN_IOS_SOUND,
-  STALE_ATHAN_CHANNEL_IDS,
-  ATHAN_REMINDER_CHANNEL_ID,
-  ATHAN_NOTIFICATION_ID_PREFIX,
-  ATHAN_NOTIFICATION_TITLE_PREFIX,
-  ATHAN_REFRESH_REMINDER_ID,
-  ATHAN_SCHEDULE_WINDOW_DAYS,
-  buildAthanNotificationId,
-} from '../utils/athanNotifications';
+  CITY_STORAGE_KEY,
+  PRAYER_PREFS_KEY,
+  scheduleAthan,
+  setupAthanNotificationChannels,
+} from '../services/athanScheduler';
 import { calculateDistanceToKaabaKm, calculateQiblaBearing, Coordinates } from '../utils/qiblaUtils';
 import { useLanguage } from '../i18n';
 import { schedulePrePrayerReminders } from '../services/prayerCountdownService';
@@ -54,10 +50,7 @@ import {
   parsePrayerTime,
   toLocalDateKey,
   dateKeyToLocalDate,
-  saveAthanDebugTrace,
-  type PrayerName,
   type PrayerScheduleDay,
-  type AthanDebugTrace,
 } from '../services/prayerTimesService';
 
 interface Prayer {
@@ -73,8 +66,6 @@ type NextPrayerInfo = {
   isTomorrow: boolean;
 };
 
-const CITY_STORAGE_KEY = 'prayer_city';
-const PRAYER_PREFS_KEY = 'prayer_athan_prefs';
 const DEFAULT_CITY = 'Makkah';
 
 const formatTimeFromRaw = (raw: string): string => {
@@ -182,7 +173,6 @@ export default function PrayerTimesScreen({ navigation }: any) {
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const [currentCoordinates, setCurrentCoordinates] = useState<Coordinates | null>(null);
   const [exactAlarmEnabled, setExactAlarmEnabled] = useState<boolean>(Platform.OS !== 'android');
-  const scheduleRunIdRef = useRef(0);
   const exactAlarmPromptShownRef = useRef(false);
   const methodIdRef = useRef(DEFAULT_METHOD_ID);
 
@@ -258,40 +248,6 @@ export default function PrayerTimesScreen({ navigation }: any) {
       // same providers the city suggestions come from.
     }
     return geocodeCity(cityName);
-  };
-
-  const setupAndroidNotificationChannels = async () => {
-    if (Platform.OS !== 'android') return;
-
-    // Remove superseded athan channels (created by older builds, possibly
-    // with a broken sound URI) so only the current one appears in Android
-    // notification settings.
-    for (const staleId of STALE_ATHAN_CHANNEL_IDS) {
-      await Notifications.deleteNotificationChannelAsync(staleId).catch(() => {});
-    }
-
-    await Notifications.setNotificationChannelAsync(ATHAN_CHANNEL_ID, {
-      name: 'Athan Alerts',
-      description: 'Prayer time notifications with Athan sound',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#27ae60',
-      enableLights: true,
-      enableVibrate: true,
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-      sound: 'athan_v2.mp3',
-    });
-
-    await Notifications.setNotificationChannelAsync(ATHAN_REMINDER_CHANNEL_ID, {
-      name: 'Athan Schedule Reminders',
-      description: 'Reminder to open Prayer Times and refresh next 7 days of athan schedules',
-      importance: Notifications.AndroidImportance.HIGH,
-      vibrationPattern: [0, 180, 120, 180],
-      lightColor: '#27ae60',
-      enableLights: true,
-      enableVibrate: true,
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
-    });
   };
 
   const checkExactAlarmAccess = useCallback(async (): Promise<boolean> => {
@@ -370,7 +326,7 @@ export default function PrayerTimesScreen({ navigation }: any) {
   };
 
   const requestPermissions = async () => {
-    await setupAndroidNotificationChannels();
+    await setupAthanNotificationChannels();
     const { status } = await Notifications.requestPermissionsAsync({
       ios: {
         allowAlert: true,
@@ -470,10 +426,11 @@ export default function PrayerTimesScreen({ navigation }: any) {
         setPrayerScheduleWindow(scheduleWindow);
         setScheduleFromCache(result.fromCache);
         setPrayers(prayerList);
-        await scheduleAthanNotifications(prayerList, scheduleWindow);
-        void schedulePrePrayerReminders(prayerList);
         setCity(cityName);
-        saveCity(cityName);
+        // Saved first: a refresh on return to the app schedules from it
+        await saveCity(cityName);
+        await rescheduleAthan(prayerList, scheduleWindow);
+        void schedulePrePrayerReminders(prayerList);
 
         if (preferredCoordinates) {
           setCurrentCoordinates(preferredCoordinates);
@@ -515,191 +472,11 @@ export default function PrayerTimesScreen({ navigation }: any) {
     void loadPrayerTimes(city, undefined, currentCoordinates ?? undefined, newMethodId);
   };
 
-  const scheduleAthanNotifications = async (
-    prayerList: Prayer[],
-    scheduleWindow: PrayerScheduleDay[]
-  ) => {
-    const runId = ++scheduleRunIdRef.current;
-
-    const isStaleRun = () => runId !== scheduleRunIdRef.current;
-
-    const trace: AthanDebugTrace = {
-      ranAt: Date.now(),
-      attempted: 0,
-      succeeded: 0,
-      failed: 0,
-      errors: [],
-      outerError: null,
-    };
-    const recordError = (message: string) => {
-      trace.errors.push(message);
-      if (trace.errors.length > 8) trace.errors.shift();
-    };
-
-    try {
-      const existingScheduled = await Notifications.getAllScheduledNotificationsAsync();
-      if (isStaleRun()) return;
-
-      const existingAthanIds = existingScheduled
-        .filter((notification) => {
-          const title = typeof notification.content.title === 'string' ? notification.content.title : '';
-          const source = notification.content.data?.source;
-          return (
-            notification.identifier.startsWith(ATHAN_NOTIFICATION_ID_PREFIX) ||
-            source === 'athan' ||
-            title.startsWith(ATHAN_NOTIFICATION_TITLE_PREFIX)
-          );
-        })
-        .map((notification) => notification.identifier);
-
-      const existingReminderIds = existingScheduled
-        .filter((notification) => {
-          const source = notification.content.data?.source;
-          return (
-            notification.identifier === ATHAN_REFRESH_REMINDER_ID ||
-            source === 'athan-refresh-reminder'
-          );
-        })
-        .map((notification) => notification.identifier);
-
-      const idsToCancel = [...new Set([...existingAthanIds, ...existingReminderIds])];
-
-      for (const id of idsToCancel) {
-        try {
-          await Notifications.cancelScheduledNotificationAsync(id);
-        } catch (cancelError) {
-          console.warn(`Failed to cancel scheduled notification ${id}:`, cancelError);
-        }
-      }
-      if (isStaleRun()) return;
-
-      const exactAlarmAllowed = await checkExactAlarmAccess();
-      if (!exactAlarmAllowed) {
-        promptExactAlarmAccess();
-      }
-      if (isStaleRun()) return;
-
-      if (scheduleWindow.length === 0) {
-        console.warn('Skipping athan scheduling because no 7-day prayer schedule is available.');
-        return;
-      }
-
-      const now = new Date();
-      for (const prayer of prayerList) {
-        if (isStaleRun()) return;
-        if (!prayer.enabled) continue;
-
-        for (const daySchedule of scheduleWindow) {
-          const prayerName = prayer.name as PrayerName;
-          const rawTime = daySchedule.timings[prayerName];
-          const parsed = parsePrayerTime(rawTime);
-          if (!parsed) {
-            console.warn(
-              `Skipping invalid prayer time for ${prayer.name} on ${daySchedule.dateKey}: ${rawTime}`
-            );
-            continue;
-          }
-
-          const triggerDate = dateKeyToLocalDate(daySchedule.dateKey, parsed.hour, parsed.minute);
-
-          if (triggerDate <= now) continue;
-
-          trace.attempted += 1;
-          try {
-            const content: Notifications.NotificationContentInput = {
-              title: `${ATHAN_NOTIFICATION_TITLE_PREFIX} ${prayer.name}`,
-              body: '🕌 اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ، وَالصَّلَاةِ الْقَائِمَةِ، آتِ مُحَمَّداً الْوَسِيلَةَ وَالْفَضِيلَةَ، وَابْعَثْهُ مَقَاماً مَحْمُوداً الَّذِي وَعَدْتَهُ، إَنَّكَ لَا تُخْلِفُ الْمِيعَادَ',
-              priority: Notifications.AndroidNotificationPriority.HIGH,
-              vibrate: [0, 250, 250, 250],
-              data: { source: 'athan', prayerName: prayer.name },
-            };
-
-            if (Platform.OS === 'ios') {
-              // iOS has no notification channels — the sound must be set
-              // per-notification here (see ATHAN_IOS_SOUND for why it is a
-              // 29s .caf clip rather than the full athan_v2.mp3).
-              content.sound = ATHAN_IOS_SOUND;
-              content.interruptionLevel = 'timeSensitive';
-            }
-            // On Android, sound comes from the channel (ATHAN_CHANNEL_ID),
-            // configured in setupAndroidNotificationChannels(). Setting
-            // content.sound here as well throws android.net.Uri$HierarchicalUri
-            // inside scheduleNotificationAsync, silently failing every
-            // scheduled athan notification.
-
-            const trigger: Notifications.NotificationTriggerInput =
-              Platform.OS === 'android'
-                ? {
-                    type: Notifications.SchedulableTriggerInputTypes.DATE,
-                    date: triggerDate,
-                    channelId: ATHAN_CHANNEL_ID,
-                  }
-                : {
-                    type: Notifications.SchedulableTriggerInputTypes.DATE,
-                    date: triggerDate,
-                  };
-
-            await Notifications.scheduleNotificationAsync({
-              identifier: buildAthanNotificationId(prayer.name, triggerDate),
-              content,
-              trigger,
-            });
-            trace.succeeded += 1;
-          } catch (error) {
-            trace.failed += 1;
-            const message = error instanceof Error ? error.message : String(error);
-            recordError(`${prayer.name} @ ${triggerDate.toISOString()}: ${message}`);
-            console.error(`Failed to schedule ${prayer.name} on ${triggerDate.toISOString()}:`, error);
-          }
-        }
-      }
-
-      if (isStaleRun()) return;
-
-      const reminderDate = new Date(now);
-      reminderDate.setDate(reminderDate.getDate() + Math.max(scheduleWindow.length - 1, 0));
-      reminderDate.setHours(9, 0, 0, 0);
-      if (reminderDate <= now) {
-        reminderDate.setDate(reminderDate.getDate() + 1);
-      }
-
-      try {
-        const reminderContent: Notifications.NotificationContentInput = {
-          title: 'Refresh Athan Schedule',
-          body: 'Open Prayer Times to schedule the next 7 days of athan notifications.',
-          priority: Notifications.AndroidNotificationPriority.DEFAULT,
-          data: { source: 'athan-refresh-reminder', targetScreen: 'PrayerTimes' },
-        };
-
-        const reminderTrigger: Notifications.NotificationTriggerInput =
-          Platform.OS === 'android'
-            ? {
-                type: Notifications.SchedulableTriggerInputTypes.DATE,
-                date: reminderDate,
-                channelId: ATHAN_REMINDER_CHANNEL_ID,
-              }
-            : {
-                type: Notifications.SchedulableTriggerInputTypes.DATE,
-                date: reminderDate,
-              };
-
-        await Notifications.scheduleNotificationAsync({
-          identifier: ATHAN_REFRESH_REMINDER_ID,
-          content: reminderContent,
-          trigger: reminderTrigger,
-        });
-      } catch (reminderError) {
-        console.error('Failed to schedule athan refresh reminder:', reminderError);
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      trace.outerError = message;
-      console.error('Failed to refresh athan schedules:', error);
-    } finally {
-      if (!isStaleRun()) {
-        void saveAthanDebugTrace(trace);
-      }
+  const rescheduleAthan = async (prayerList: Prayer[], days: PrayerScheduleDay[]) => {
+    if (!(await checkExactAlarmAccess())) {
+      promptExactAlarmAccess();
     }
+    await scheduleAthan(prayerList, days);
   };
 
   const togglePrayer = (index: number) => {
@@ -713,7 +490,7 @@ export default function PrayerTimesScreen({ navigation }: any) {
     }, {} as Record<string, boolean>);
     savePrayerPrefs(prefs);
 
-    void scheduleAthanNotifications(updated, prayerScheduleWindow);
+    void rescheduleAthan(updated, prayerScheduleWindow);
     void schedulePrePrayerReminders(updated);
   };
 

@@ -14,6 +14,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
 import { fetchSurahs } from '../services/quranApi';
 import { searchVerses, type SearchResult } from '../services/aiService';
+import { hydrateSearchResults } from '../services/aiVerses';
+import ReportAiButton from '../components/ReportAiButton';
 import { AiConsentRequiredError, requestAiConsent } from '../services/aiConsent';
 import { getPageBookmark, getLastViewedPage, type PageBookmark } from './MushafReaderScreen';
 import { Ionicons } from '@expo/vector-icons';
@@ -117,9 +119,14 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
           // out-of-range/hallucinated reference is possible. This is a plain
           // in-memory lookup against the already-loaded surah list, so it
           // adds no network or storage cost.
-          const results = rawResults.filter((r) => {
+          const inRange = rawResults.filter((r) => {
             const surah = surahLookupById.get(r.surahId);
             return !!surah && r.ayahNumber >= 1 && r.ayahNumber <= surah.verses_count;
+          });
+          // Verse text and surah names come from the app, never from the model
+          const results = (await hydrateSearchResults(inRange, lang, settings.translationId)).map((r) => {
+            const surah = surahLookupById.get(r.surahId)!;
+            return { ...r, surahName: lang === 'ar' ? surah.name_arabic : surah.name_simple };
           });
           if (!controller.signal.aborted) {
             setAiResults(results);
@@ -141,7 +148,7 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
           }
         }
       }, 800),
-    [lang, surahLookupById]
+    [lang, surahLookupById, settings.translationId]
   );
 
   // Set the pending/empty state synchronously the moment the query changes,
@@ -395,6 +402,11 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
               {aiResults.length} {t.versesFound}
             </Text>
             <Text style={styles.searchMetaHint}>{t.notExhaustiveHint}</Text>
+            <ReportAiButton
+              feature="search"
+              content={[searchQuery, ...aiResults.map((r) => `${r.verseKey}: ${r.relevance}`)].join('\n')}
+              light
+            />
           </View>
         )}
 

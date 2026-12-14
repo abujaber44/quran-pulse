@@ -20,6 +20,7 @@ import { fetchRandomDailyHadith, DailyHadith } from '../services/hadithService';
 import ScreenIntroTile from '../components/ScreenIntroTile';
 import GlassBackground from '../components/GlassBackground';
 import { getAiInsight } from '../services/aiService';
+import ReportAiButton from '../components/ReportAiButton';
 import { aiErrorMessage } from '../services/aiConsent';
 import { useLanguage } from '../i18n';
 import {
@@ -715,6 +716,7 @@ export default function CalendarScreen() {
                   <View style={styles.reflectionBox}>
                     <Text style={styles.reflectionLabel}>{t.aiReflection}</Text>
                     <Text style={styles.reflectionText}>{hadithReflection}</Text>
+                    <ReportAiButton feature="hadith" content={hadithReflection} light />
                   </View>
                 ) : (
                   <TouchableOpacity

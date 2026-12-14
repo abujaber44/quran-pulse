@@ -11,7 +11,8 @@ import {
   ScrollView,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { configurePlaybackAudio } from '../services/audioMode';
 import { Ionicons } from '@expo/vector-icons';
 import { useSettings } from '../context/SettingsContext';
 import { resolveArabicFontFamily } from '../theme/fonts';
@@ -26,6 +27,7 @@ import GlassBackground from '../components/GlassBackground';
 import ScreenIntroTile from '../components/ScreenIntroTile';
 import CompactPlayerCard from '../components/CompactPlayerCard';
 import { getAiInsight } from '../services/aiService';
+import ReportAiButton from '../components/ReportAiButton';
 import { aiErrorMessage } from '../services/aiConsent';
 import { useLanguage } from '../i18n';
 
@@ -266,15 +268,7 @@ export default function AthkarScreen({ route }: any) {
   // Allow athkar audio to keep playing when the app is backgrounded or the
   // screen is locked, same as the Quran player.
   useEffect(() => {
-    setAudioModeAsync({
-      playsInSilentMode: true,
-      shouldPlayInBackground: true,
-      interruptionMode: 'duckOthers',
-      shouldRouteThroughEarpiece: false,
-      allowsRecording: false,
-    }).catch((error) => {
-      console.error('Failed to configure athkar audio mode:', error);
-    });
+    void configurePlaybackAudio();
   }, []);
 
   const applyAthkarLockScreenControls = useCallback((period: AthkarPeriod | null) => {
@@ -338,6 +332,7 @@ export default function AthkarScreen({ route }: any) {
     if (loadedAudioPeriod !== athkarPeriod) {
       setAudioStarting(true);
       const localUri = await getLocalTrackAudioUri(athkarTrackId);
+      await configurePlaybackAudio();
       athkarPlayer.replace({ uri: localUri ?? currentAudioUrl });
       athkarPlayer.play();
       setLoadedAudioPeriod(athkarPeriod);
@@ -617,7 +612,10 @@ export default function AthkarScreen({ route }: any) {
           {aiExplainLoading ? (
             <ActivityIndicator size="small" color={UI_COLORS.accent} style={{ marginTop: 8 }} />
           ) : (
-            <Text style={[styles.aiExplainContent]}>{aiExplainText}</Text>
+            <>
+              <Text style={[styles.aiExplainContent]}>{aiExplainText}</Text>
+              <ReportAiButton feature="athkar" content={aiExplainText} light />
+            </>
           )}
         </View>
       ) : null}

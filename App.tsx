@@ -6,7 +6,7 @@ import {
   ParamListBase,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { TouchableOpacity, Text, View } from 'react-native';
+import { AppState, TouchableOpacity, Text, View } from 'react-native';
 import * as Font from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
@@ -14,6 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { navigationRef, flushPendingNavigation } from './src/navigation/navigationRef';
 import { handleNotificationResponse } from './src/services/notificationDeepLink';
+import { refreshAthanSchedule } from './src/services/athanScheduler';
 
 import { AudioProvider } from './src/context/AudioContext';
 import { SettingsProvider } from './src/context/SettingsContext';
@@ -163,6 +164,15 @@ export default function App() {
       }
     }
     resolveInitialRoute();
+  }, []);
+
+  // Keep the coming week of athan scheduled, whichever screen is used
+  useEffect(() => {
+    void refreshAthanSchedule();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshAthanSchedule();
+    });
+    return () => subscription.remove();
   }, []);
 
   // Deep-link notification taps to the screen they are about. The listener
