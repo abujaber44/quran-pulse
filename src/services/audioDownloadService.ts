@@ -126,6 +126,35 @@ export async function getLocalAyahAudioUri(reciterId: string, globalAyah: number
   }
 }
 
+// Heard ayahs are kept for offline replay, but never more than this much in
+// total across all reciters: the oldest files go first.
+const AYAH_CACHE_MAX_BYTES = 200 * 1024 * 1024;
+let ayahCachePruned = false;
+
+async function pruneAyahCache(): Promise<void> {
+  try {
+    const root = `${AUDIO_DIR}ayah/`;
+    const files: Array<{ uri: string; size: number; mtime: number }> = [];
+    for (const reciter of await FileSystem.readDirectoryAsync(root)) {
+      const dir = `${root}${reciter}/`;
+      for (const name of await FileSystem.readDirectoryAsync(dir)) {
+        const info = await FileSystem.getInfoAsync(dir + name);
+        if (info.exists) files.push({ uri: dir + name, size: info.size ?? 0, mtime: info.modificationTime ?? 0 });
+      }
+    }
+    let total = files.reduce((sum, f) => sum + f.size, 0);
+    if (total <= AYAH_CACHE_MAX_BYTES) return;
+    files.sort((a, b) => a.mtime - b.mtime);
+    for (const f of files) {
+      if (total <= AYAH_CACHE_MAX_BYTES * 0.8) break;
+      await FileSystem.deleteAsync(f.uri, { idempotent: true });
+      total -= f.size;
+    }
+  } catch {
+    // Best effort
+  }
+}
+
 const ayahDownloadsInFlight = new Set<string>();
 
 export function cacheAyahAudio(reciterId: string, globalAyah: number, url: string): void {
@@ -135,6 +164,10 @@ export function cacheAyahAudio(reciterId: string, globalAyah: number, url: strin
   void (async () => {
     try {
       await ensureDir(ayahDir(reciterId));
+      if (!ayahCachePruned) {
+        ayahCachePruned = true;
+        void pruneAyahCache();
+      }
       const target = ayahPath(reciterId, globalAyah);
       const info = await FileSystem.getInfoAsync(target);
       if (info.exists && (info.size ?? 0) > 0) return;

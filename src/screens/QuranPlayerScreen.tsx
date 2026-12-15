@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   View,
   Text,
@@ -20,6 +21,7 @@ import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 import { UI_GLASS } from '../theme/ui';
 import GlassBackground from '../components/GlassBackground';
 import { normalizeArabicForSearch } from '../utils/arabicSearch';
+import { NumberStar } from '../components/ui';
 import CompactPlayerCard from '../components/CompactPlayerCard';
 import { useLanguage } from '../i18n';
 import { Ionicons } from '@expo/vector-icons';
@@ -60,6 +62,7 @@ const RECITERS: Reciter[] = [
 const SELECTED_RECITER_KEY = 'quran_pulse_selected_reciter';
 
 export default function QuranPlayerScreen() {
+  const insets = useSafeAreaInsets();
   const [allSurahs, setAllSurahs] = useState<Surah[]>([]);
   const [surahs, setSurahs] = useState<Surah[]>([]);
   const [selectedReciter, setSelectedReciter] = useState<Reciter>(RECITERS[0]);
@@ -307,7 +310,7 @@ export default function QuranPlayerScreen() {
       ]}
       onPress={() => selectSurah(item)}
     >
-      <Text style={styles.surahNumber}>{item.id}</Text>
+      <NumberStar value={item.id} />
       <View style={styles.surahNameWrap}>
         {lang !== 'ar' && <Text style={styles.surahEnglish}>{item.name_simple}</Text>}
         <Text
@@ -347,11 +350,15 @@ export default function QuranPlayerScreen() {
       <TouchableOpacity
         style={styles.reciterSelector}
         onPress={() => setReciterModalVisible(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`${t.reciter}: ${selectedReciter.name}`}
       >
-        <Text style={styles.reciterLabel}>{t.reciter}</Text>
-        <Text style={styles.selectedReciterText}>
-          {selectedReciter.name}
-        </Text>
+        <Ionicons name="mic" size={20} color={UI_COLORS.gold} />
+        <View style={styles.reciterText}>
+          <Text style={styles.reciterLabel}>{t.reciter}</Text>
+          <Text style={styles.selectedReciterText} numberOfLines={1}>{selectedReciter.name}</Text>
+        </View>
+        <Ionicons name="chevron-down" size={18} color={UI_COLORS.textMuted} />
       </TouchableOpacity>
 
       {/* Search Bar */}
@@ -406,7 +413,7 @@ export default function QuranPlayerScreen() {
         data={surahs}
         renderItem={renderSurah}
         keyExtractor={(item) => item.id.toString()}
-        contentContainerStyle={styles.surahList}
+        contentContainerStyle={[styles.surahList, { paddingBottom: insets.bottom + 12 }]}
         showsVerticalScrollIndicator={false}
         onScrollToIndexFailed={() => {}}
       />
@@ -437,24 +444,25 @@ export default function QuranPlayerScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   reciterSelector: {
-    padding: 16,
-    marginHorizontal: 16,
-    marginBottom: 10,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    borderRadius: UI_RADII.md,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginHorizontal: 16,
+    borderRadius: UI_RADII.lg,
+    borderWidth: 1,
+    borderColor: UI_COLORS.goldBorder,
+    backgroundColor: UI_COLORS.goldSoft,
   },
+  reciterText: { flex: 1 },
   darkReciterSelector: {
     backgroundColor: 'rgba(26, 38, 52, 0.75)',
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  reciterLabel: { fontSize: 16, color: UI_COLORS.textMuted },
-  selectedReciterText: { fontSize: 18, fontWeight: '600', color: UI_COLORS.text },
-  searchContainer: { paddingHorizontal: 16, paddingVertical: 12 },
+  reciterLabel: { fontSize: 12, color: UI_COLORS.textMuted },
+  selectedReciterText: { fontSize: 16, fontWeight: '700', color: UI_COLORS.white },
+  searchContainer: { paddingHorizontal: 16, paddingVertical: 10 },
   searchWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -468,35 +476,27 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(26, 38, 52, 0.75)',
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  searchInput: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    color: UI_COLORS.text,
-  },
+  searchInput: { flex: 1, paddingHorizontal: 16, paddingVertical: 11, fontSize: 15, color: UI_COLORS.text },
   clearButton: { paddingHorizontal: 16 },
   clearIcon: { fontSize: 20, color: UI_COLORS.textMuted },
   surahList: { paddingHorizontal: 16, paddingBottom: 12 },
   surahItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    padding: 16,
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 8,
     borderRadius: UI_RADII.md,
-    marginBottom: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    borderLeftWidth: 5,
-    borderLeftColor: UI_COLORS.accent,
-    ...UI_SHADOWS.card,
+    borderColor: UI_COLORS.cardBorder,
+    backgroundColor: UI_COLORS.card,
   },
   darkSurahItem: {
     backgroundColor: 'rgba(26, 38, 52, 0.75)',
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  selectedSurahItem: { backgroundColor: 'rgba(31,157,85,0.2)', borderColor: 'rgba(31,157,85,0.4)' },
-  surahNumber: { fontSize: 20, fontWeight: 'bold', color: UI_COLORS.accent, width: 50, textAlign: 'center' },
+  selectedSurahItem: { backgroundColor: UI_COLORS.mintSoft, borderColor: UI_COLORS.mintBorder },
   surahNameWrap: { flex: 1 },
   downloadButton: {
     paddingHorizontal: 6,
@@ -508,8 +508,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: UI_COLORS.primary,
   },
-  surahEnglish: { fontSize: 18, color: UI_COLORS.text, fontWeight: '600' },
-  surahArabic: { fontSize: 22, color: UI_COLORS.text, marginTop: 4 },
+  surahEnglish: { fontSize: 16, color: UI_COLORS.white, fontWeight: '700' },
+  surahArabic: { fontSize: 20, color: UI_COLORS.gold },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', alignItems: 'center' },
   modal: { backgroundColor: 'rgba(23,56,77,0.95)', padding: 20, borderRadius: UI_RADII.md, width: '90%', maxHeight: '80%' },
   reciterModal: { backgroundColor: 'rgba(23,56,77,0.95)', padding: 20, borderRadius: UI_RADII.md, width: '90%', maxHeight: '80%' },

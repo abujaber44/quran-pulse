@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
   },
   verseRef: {
     fontSize: 13,
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
     fontWeight: '700',
     textAlign: 'center',
     marginBottom: 14,

@@ -674,7 +674,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     ...UI_SHADOWS.card,
   },
-  questionType: { fontSize: 13, color: UI_COLORS.accent, fontWeight: '700', marginBottom: 10, textAlign: 'center' },
+  questionType: { fontSize: 13, color: UI_COLORS.mint, fontWeight: '700', marginBottom: 10, textAlign: 'center' },
   questionPrompt: { fontSize: 16, lineHeight: 26, color: UI_COLORS.text, textAlign: 'center' },
   questionAyah: {
     fontSize: 21,

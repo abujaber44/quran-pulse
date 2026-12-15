@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   View,
   Text,
@@ -31,6 +32,7 @@ import { aiErrorMessage } from '../services/aiConsent';
 import { onFullAthanStart } from '../services/fullAthanService';
 import { useLanguage } from '../i18n';
 import { MORNING_ATHKAR, EVENING_ATHKAR } from '../data/athkar';
+import { ltr } from '../utils/ltr';
 
 interface AllahName {
   number: number;
@@ -43,7 +45,7 @@ type FeatureTab = 'athkar' | 'tasbeeh' | 'asma';
 type AthkarPeriod = 'morning' | 'evening';
 
 const TASBEEH_TARGET = 33;
-const TASBEEH_BEAD_COUNT = 11;
+const RING_RADIUS = 134;
 const TASBEEH_STORAGE_KEY = '@quran_pulse_tasbeeh_daily_state';
 const TASBEEH_WORDS = [
   'سُبْحَانَ اللَّهِ',
@@ -68,6 +70,7 @@ const getLocalDateKey = () => {
 };
 
 export default function AthkarScreen({ route }: any) {
+  const insets = useSafeAreaInsets();
   const [activeFeature, setActiveFeature] = useState<FeatureTab>('athkar');
   const [athkarPeriod, setAthkarPeriod] = useState<AthkarPeriod>('morning');
 
@@ -78,8 +81,10 @@ export default function AthkarScreen({ route }: any) {
     if (period === 'morning' || period === 'evening') {
       setActiveFeature('athkar');
       setAthkarPeriod(period);
+    } else if (route?.params?.feature) {
+      setActiveFeature(route.params.feature);
     }
-  }, [route?.params?.period, route?.params?.nonce]);
+  }, [route?.params?.period, route?.params?.feature, route?.params?.nonce]);
   const [morningAthkar, setMorningAthkar] = useState<AthkarItem[]>(MORNING_ATHKAR);
   const [eveningAthkar, setEveningAthkar] = useState<AthkarItem[]>(EVENING_ATHKAR);
   const [athkarLoading, setAthkarLoading] = useState(true);
@@ -105,7 +110,6 @@ export default function AthkarScreen({ route }: any) {
   const isDark = settings.isDarkMode;
   const arabicFontFamily = resolveArabicFontFamily(settings.arabicFontFamily);
   const athkarArabicFontSize = Math.max(24, settings.arabicFontSize - 2);
-  const activeBeadIndex = tasbeehCount === 0 ? -1 : (tasbeehCount - 1) % TASBEEH_BEAD_COUNT;
   const activeAthkarList = useMemo(
     () => (athkarPeriod === 'morning' ? morningAthkar : eveningAthkar),
     [athkarPeriod, morningAthkar, eveningAthkar]
@@ -406,28 +410,15 @@ export default function AthkarScreen({ route }: any) {
   };
 
   const renderAsmaItem = ({ item }: { item: AllahName }) => (
-    <View style={[styles.card]}>
-      <View style={styles.numberCircle}>
-        <Text style={styles.number}>{item.number}</Text>
-      </View>
-
-      <View style={styles.content}>
-        <Text
-          style={[
-            styles.arabicName,
-            { fontSize: settings.arabicFontSize },
-            arabicFontFamily ? { fontFamily: arabicFontFamily } : null,
-          ]}
-        >
-          {item.name}
-        </Text>
-        <Text style={[styles.transliteration]}>
-          {item.transliteration}
-        </Text>
-        <Text style={[styles.meaning]}>
-          {item.en.meaning}
-        </Text>
-      </View>
+    <View style={styles.nameCard}>
+      <Text style={styles.nameNumber}>{item.number}</Text>
+      <Text style={[styles.arabicName, arabicFontFamily ? { fontFamily: arabicFontFamily } : null]}>{item.name}</Text>
+      {lang !== 'ar' ? (
+        <>
+          <Text style={styles.transliteration}>{item.transliteration}</Text>
+          <Text style={styles.meaning}>{item.en.meaning}</Text>
+        </>
+      ) : null}
     </View>
   );
 
@@ -435,10 +426,20 @@ export default function AthkarScreen({ route }: any) {
     <View style={[styles.athkarCard]}>
       <View style={styles.athkarHeader}>
         <Text style={styles.athkarTitle}>{item.title}</Text>
-        <View style={styles.athkarHeaderRight}>
-          <View style={styles.repeatBadge}>
-            <Text style={styles.repeatBadgeText}>x{item.repetitions}</Text>
-          </View>
+        <View style={styles.repeatBadge}>
+          <Text style={styles.repeatBadgeText}>{ltr(`×${item.repetitions}`)}</Text>
+        </View>
+      </View>
+      <Text
+        style={[
+          styles.athkarText,
+          { fontSize: athkarArabicFontSize, lineHeight: Math.round(athkarArabicFontSize * 1.45) },
+          arabicFontFamily ? { fontFamily: arabicFontFamily } : null,
+        ]}
+      >
+        {item.text}
+      </Text>
+      <View style={styles.athkarActions}>
           <TouchableOpacity
             style={styles.fadlButton}
             onPress={() => setExpandedFadlId((prev) => (prev === item.id ? null : item.id))}
@@ -480,17 +481,7 @@ export default function AthkarScreen({ route }: any) {
               {aiExplainId === item.id ? t.hideAi : t.aiExplain}
             </Text>
           </TouchableOpacity>
-        </View>
       </View>
-      <Text
-        style={[
-          styles.athkarText,
-          { fontSize: athkarArabicFontSize, lineHeight: Math.round(athkarArabicFontSize * 1.45) },
-          arabicFontFamily ? { fontFamily: arabicFontFamily } : null,
-        ]}
-      >
-        {item.text}
-      </Text>
       {expandedFadlId === item.id ? (
         <View style={styles.fadlBox}>
           <Text style={styles.fadlTitle}>{t.fadl}</Text>
@@ -511,7 +502,7 @@ export default function AthkarScreen({ route }: any) {
         <View style={styles.aiExplainBox}>
           <Text style={styles.aiExplainLabel}>{t.aiExplanation}</Text>
           {aiExplainLoading ? (
-            <ActivityIndicator size="small" color={UI_COLORS.accent} style={{ marginTop: 8 }} />
+            <ActivityIndicator size="small" color={UI_COLORS.mint} style={{ marginTop: 8 }} />
           ) : (
             <>
               <Text style={[styles.aiExplainContent]}>{aiExplainText}</Text>
@@ -526,22 +517,25 @@ export default function AthkarScreen({ route }: any) {
   const renderAthkarSection = () => (
     <>
       <View style={styles.periodTabs}>
-        <TouchableOpacity
-          style={[styles.periodTab, athkarPeriod === 'morning' && styles.periodTabActive]}
-          onPress={() => setAthkarPeriod('morning')}
-        >
-          <Text style={[styles.periodTabText, athkarPeriod === 'morning' && styles.periodTabTextActive]}>
-            {t.morningAthkar}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.periodTab, athkarPeriod === 'evening' && styles.periodTabActive]}
-          onPress={() => setAthkarPeriod('evening')}
-        >
-          <Text style={[styles.periodTabText, athkarPeriod === 'evening' && styles.periodTabTextActive]}>
-            {t.eveningAthkar}
-          </Text>
-        </TouchableOpacity>
+        {(['morning', 'evening'] as const).map((period) => {
+          const active = athkarPeriod === period;
+          return (
+            <TouchableOpacity
+              key={period}
+              style={[styles.periodTab, active && styles.periodTabActive]}
+              onPress={() => setAthkarPeriod(period)}
+            >
+              <Ionicons
+                name={period === 'morning' ? 'sunny' : 'moon'}
+                size={16}
+                color={active ? UI_COLORS.gold : UI_COLORS.textMuted}
+              />
+              <Text style={[styles.periodTabText, active && styles.periodTabTextActive]}>
+                {period === 'morning' ? t.morningAthkar : t.eveningAthkar}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {currentAudioUrl && (
@@ -601,72 +595,64 @@ export default function AthkarScreen({ route }: any) {
             </View>
           ) : undefined
         }
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}
       />
     </>
   );
 
   const renderTasbeehSection = () => (
-    <ScrollView contentContainerStyle={styles.tasbeehScroll} showsVerticalScrollIndicator={false}>
-      <View style={[styles.tasbeehCard]}>
-        <View style={styles.tasbeehContent}>
-          <Text style={styles.tasbeehTitle}>{t.tasbeeh33}</Text>
+    <ScrollView contentContainerStyle={[styles.tasbeehScroll, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
+      <Text style={[styles.wordText, arabicFontFamily ? { fontFamily: arabicFontFamily } : null]}>
+        {TASBEEH_WORDS[tasbeehRoundIndex]}
+      </Text>
 
-          <View style={styles.counterRow}>
-            <View style={styles.counterBlock}>
-              <Text style={styles.counterValue}>{tasbeehCount}</Text>
-              <Text style={styles.counterLabel}>{t.count}</Text>
-            </View>
-            <View style={styles.counterBlock}>
-              <Text style={styles.counterValue}>{tasbeehRoundIndex + 1}</Text>
-              <Text style={styles.counterLabel}>{t.round}</Text>
-            </View>
-          </View>
-
-          <View style={styles.wordCard}>
-            <Text
+      <View style={styles.ring}>
+        {Array.from({ length: TASBEEH_TARGET }).map((_, index) => {
+          const angle = (index / TASBEEH_TARGET) * 2 * Math.PI - Math.PI / 2;
+          return (
+            <View
+              key={index}
               style={[
-                styles.wordText,
-                arabicFontFamily ? { fontFamily: arabicFontFamily } : null,
+                styles.ringDot,
+                index < tasbeehCount && styles.ringDotActive,
+                {
+                  left: RING_RADIUS + Math.cos(angle) * RING_RADIUS,
+                  top: RING_RADIUS + Math.sin(angle) * RING_RADIUS,
+                },
               ]}
-            >
-              {TASBEEH_WORDS[tasbeehRoundIndex]}
-            </Text>
-          </View>
-
-          <Text style={styles.helperText}>
-            {t.tasbeehHelp}
-          </Text>
-          <Text style={styles.helperText}>
-            {t.tasbeehFullCycles}: {tasbeehCycles}
-          </Text>
-
-          <TouchableOpacity style={styles.resetButton} onPress={resetTasbeeh}>
-            <Text style={styles.resetButtonText}>{t.reset} {t.tasbeeh}</Text>
-          </TouchableOpacity>
-        </View>
-
+            />
+          );
+        })}
         <TouchableOpacity
-          style={styles.beadChain}
+          style={styles.tapCircle}
           onPress={handleTasbeehPress}
-          activeOpacity={0.85}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel={`${t.count} ${tasbeehCount}`}
         >
-          {Array.from({ length: TASBEEH_BEAD_COUNT }).map((_, index) => {
-            const isActiveBead = index === activeBeadIndex;
-            return (
-              <View
-                key={`bead-${index}`}
-                style={[
-                  styles.bead,
-                  isActiveBead && styles.activeBead,
-                ]}
-              />
-            );
-          })}
+          <Text style={styles.tapCount}>{tasbeehCount}</Text>
+          <Text style={styles.tapHint}>{ltr(`/ ${TASBEEH_TARGET}`)}</Text>
         </TouchableOpacity>
       </View>
+
+      <Text style={styles.helperText}>{t.tasbeehHelp}</Text>
+
+      <View style={styles.counterRow}>
+        <View style={styles.counterBlock}>
+          <Text style={styles.counterValue}>{tasbeehRoundIndex + 1}</Text>
+          <Text style={styles.counterLabel}>{t.round}</Text>
+        </View>
+        <View style={styles.counterBlock}>
+          <Text style={styles.counterValue}>{tasbeehCycles}</Text>
+          <Text style={styles.counterLabel}>{t.tasbeehFullCycles}</Text>
+        </View>
+      </View>
+
+      <TouchableOpacity style={styles.resetButton} onPress={resetTasbeeh}>
+        <Ionicons name="refresh" size={15} color={UI_COLORS.textSoft} />
+        <Text style={styles.resetButtonText}>{t.reset} {t.tasbeeh}</Text>
+      </TouchableOpacity>
     </ScrollView>
   );
 
@@ -706,9 +692,11 @@ export default function AthkarScreen({ route }: any) {
       ) : (
         <FlatList
           data={filteredNames}
+          numColumns={2}
+          columnWrapperStyle={styles.nameRow}
           keyExtractor={(item) => item.number.toString()}
           renderItem={renderAsmaItem}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
           showsVerticalScrollIndicator={false}
         />
       )}
@@ -764,16 +752,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginHorizontal: 16,
     marginBottom: 10,
-    borderRadius: UI_RADII.lg,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    overflow: 'hidden',
+    padding: 4,
+    borderRadius: 14,
+    backgroundColor: 'rgba(0,0,0,0.22)',
   },
   featureTab: {
     flex: 1,
-    paddingVertical: 10,
+    minHeight: 34,
+    borderRadius: 11,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   featureTabActive: {
     backgroundColor: UI_COLORS.primary,
@@ -788,13 +776,9 @@ const styles = StyleSheet.create({
   },
   periodTabs: {
     flexDirection: 'row',
+    gap: 10,
     marginHorizontal: 16,
     marginBottom: 10,
-    borderRadius: UI_RADII.lg,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    overflow: 'hidden',
   },
   athkarDownloadRow: {
     flexDirection: 'row',
@@ -823,11 +807,19 @@ const styles = StyleSheet.create({
   },
   periodTab: {
     flex: 1,
-    paddingVertical: 10,
+    flexDirection: 'row',
+    gap: 6,
+    minHeight: 40,
     alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: UI_RADII.sm,
+    borderWidth: 1,
+    borderColor: UI_COLORS.cardBorder,
+    backgroundColor: UI_COLORS.card,
   },
   periodTabActive: {
-    backgroundColor: 'rgba(31,157,85,0.2)',
+    backgroundColor: UI_COLORS.goldSoft,
+    borderColor: UI_COLORS.goldBorder,
   },
   periodTabText: {
     fontSize: 13,
@@ -835,20 +827,19 @@ const styles = StyleSheet.create({
     color: UI_COLORS.textMuted,
   },
   periodTabTextActive: {
-    color: '#5ddb92',
+    color: UI_COLORS.gold,
   },
   list: {
     paddingHorizontal: 16,
     paddingBottom: 24,
   },
   athkarCard: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: UI_COLORS.card,
     borderRadius: UI_RADII.lg,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    padding: 14,
-    marginBottom: 10,
-    ...UI_SHADOWS.card,
+    borderColor: UI_COLORS.cardBorder,
+    padding: 16,
+    marginBottom: 12,
   },
   athkarHeader: {
     flexDirection: 'row',
@@ -856,10 +847,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
-  athkarHeaderRight: {
+  athkarActions: {
     flexDirection: 'row',
-    alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: 8,
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: UI_COLORS.divider,
   },
   athkarTitle: {
     fontSize: 14,
@@ -896,22 +891,22 @@ const styles = StyleSheet.create({
   },
   aiExplainButton: {
     borderWidth: 1,
-    borderColor: UI_COLORS.accent,
-    backgroundColor: 'rgba(45,127,184,0.15)',
+    borderColor: UI_COLORS.mint,
+    backgroundColor: 'rgba(93,219,146,0.15)',
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
   aiExplainButtonText: {
     fontSize: 11,
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
     fontWeight: '700',
   },
   aiExplainBox: {
     marginTop: 10,
-    backgroundColor: 'rgba(45,127,184,0.15)',
+    backgroundColor: 'rgba(93,219,146,0.15)',
     borderWidth: 1,
-    borderColor: UI_COLORS.accent,
+    borderColor: UI_COLORS.mint,
     borderRadius: UI_RADII.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -919,7 +914,7 @@ const styles = StyleSheet.create({
   aiExplainLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
     marginBottom: 6,
   },
   aiExplainContent: {
@@ -956,117 +951,8 @@ const styles = StyleSheet.create({
   },
   athkarText: {
     color: UI_COLORS.text,
-    textAlign: 'right',
-    direction: 'ltr', // keeps this side fixed when the app is right-to-left
-    writingDirection: 'rtl',
-  },
-  tasbeehScroll: {
-    paddingHorizontal: 16,
-    paddingBottom: 24,
-  },
-  tasbeehCard: {
-    marginBottom: 12,
-    padding: 14,
-    borderRadius: UI_RADII.lg,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    flexDirection: 'row',
-    ...UI_SHADOWS.card,
-  },
-  tasbeehContent: {
-    flex: 1,
-  },
-  tasbeehTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#5ddb92',
-    marginBottom: 8,
-  },
-  counterRow: {
-    flexDirection: 'row',
-    marginBottom: 8,
-    gap: 10,
-  },
-  counterBlock: {
-    flex: 1,
-    alignItems: 'center',
-    backgroundColor: 'rgba(31,157,85,0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(31,157,85,0.3)',
-    borderRadius: UI_RADII.md,
-    paddingVertical: 6,
-  },
-  counterValue: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: UI_COLORS.text,
-  },
-  counterLabel: {
-    marginTop: 2,
-    fontSize: 12,
-    fontWeight: '600',
-    color: UI_COLORS.textMuted,
-  },
-  wordCard: {
-    backgroundColor: 'rgba(31,157,85,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(31,157,85,0.25)',
-    borderRadius: UI_RADII.md,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    marginBottom: 8,
-  },
-  wordText: {
-    fontSize: 30,
-    color: UI_COLORS.text,
     textAlign: 'center',
     writingDirection: 'rtl',
-    lineHeight: 42,
-  },
-  helperText: {
-    fontSize: 12,
-    color: UI_COLORS.textMuted,
-    textAlign: 'center',
-    marginTop: 2,
-  },
-  resetButton: {
-    alignSelf: 'center',
-    marginTop: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: UI_RADII.md,
-    backgroundColor: UI_COLORS.primary,
-  },
-  resetButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: UI_COLORS.white,
-  },
-  beadChain: {
-    width: 56,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginStart: 12,
-    paddingVertical: 4,
-  },
-  bead: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    marginVertical: 4,
-    backgroundColor: 'rgba(31,157,85,0.3)',
-    borderWidth: 1,
-    borderColor: 'rgba(31,157,85,0.5)',
-  },
-  darkBead: {
-    backgroundColor: '#35614d',
-    borderColor: '#447862',
-  },
-  activeBead: {
-    backgroundColor: UI_COLORS.primary,
-    borderColor: UI_COLORS.primary,
-    transform: [{ scale: 1.08 }],
   },
   searchContainer: {
     paddingHorizontal: 16,
@@ -1110,56 +996,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.15)',
   },
-  card: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: UI_RADII.lg,
-    padding: 18,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    ...UI_SHADOWS.card,
-  },
-  darkCard: {
-    backgroundColor: 'rgba(26, 38, 52, 0.75)',
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  numberCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: UI_COLORS.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginEnd: 16,
-  },
-  number: {
-    color: UI_COLORS.white,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  content: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  arabicName: {
-    fontSize: 28,
-    color: UI_COLORS.text,
-    textAlign: 'right',
-    direction: 'ltr', // keeps this side fixed when the app is right-to-left
-    marginBottom: 6,
-  },
-  transliteration: {
-    fontSize: 16,
-    color: UI_COLORS.accent,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  meaning: {
-    fontSize: 15,
-    color: UI_COLORS.text,
-    lineHeight: 22,
-  },
   loadingText: {
     marginTop: 12,
     fontSize: 16,
@@ -1175,4 +1011,60 @@ const styles = StyleSheet.create({
   darkText: {
     color: UI_COLORS.white,
   },
+  tasbeehScroll: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32, alignItems: 'center' },
+  wordText: {
+    fontSize: 34,
+    lineHeight: 56,
+    color: UI_COLORS.white,
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    marginBottom: 16,
+  },
+  // A circle of 33 dots; positions are physical, so the ring is fixed left-to-right
+  ring: { width: RING_RADIUS * 2 + 12, height: RING_RADIUS * 2 + 12, alignItems: 'center', justifyContent: 'center', direction: 'ltr' },
+  ringDot: { position: 'absolute', width: 12, height: 12, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.14)' },
+  ringDotActive: { backgroundColor: UI_COLORS.mint },
+  tapCircle: {
+    width: RING_RADIUS * 2 - 36,
+    height: RING_RADIUS * 2 - 36,
+    borderRadius: RING_RADIUS - 18,
+    backgroundColor: 'rgba(31,157,85,0.22)',
+    borderWidth: 1,
+    borderColor: UI_COLORS.mintBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tapCount: { fontSize: 76, fontWeight: '800', color: UI_COLORS.white, fontVariant: ['tabular-nums'] },
+  tapHint: { fontSize: 15, color: UI_COLORS.textMuted },
+  helperText: { fontSize: 12, color: UI_COLORS.textMuted, textAlign: 'center', marginTop: 16 },
+  counterRow: { flexDirection: 'row', gap: 10, marginTop: 16, alignSelf: 'stretch' },
+  counterBlock: {
+    flex: 1,
+    alignItems: 'center',
+    backgroundColor: UI_COLORS.card,
+    borderWidth: 1,
+    borderColor: UI_COLORS.cardBorder,
+    borderRadius: UI_RADII.md,
+    paddingVertical: 10,
+  },
+  counterValue: { fontSize: 22, fontWeight: '800', color: UI_COLORS.white },
+  counterLabel: { fontSize: 12, color: UI_COLORS.textMuted, marginTop: 2, textAlign: 'center' },
+  resetButton: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14, padding: 10 },
+  resetButtonText: { fontSize: 13, fontWeight: '700', color: UI_COLORS.textSoft },
+  nameRow: { gap: 10 },
+  nameCard: {
+    flex: 1,
+    maxWidth: '48.6%',
+    alignItems: 'center',
+    backgroundColor: UI_COLORS.card,
+    borderRadius: UI_RADII.lg,
+    borderWidth: 1,
+    borderColor: UI_COLORS.cardBorder,
+    padding: 12,
+    marginBottom: 10,
+  },
+  nameNumber: { alignSelf: 'flex-start', fontSize: 11, fontWeight: '800', color: UI_COLORS.mint },
+  arabicName: { fontSize: 30, lineHeight: 52, color: UI_COLORS.gold, textAlign: 'center' },
+  transliteration: { fontSize: 14, fontWeight: '700', color: UI_COLORS.white, textAlign: 'center' },
+  meaning: { fontSize: 12, lineHeight: 17, color: UI_COLORS.textMuted, textAlign: 'center', marginTop: 2 },
 });

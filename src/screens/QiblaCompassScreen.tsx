@@ -248,7 +248,7 @@ export default function QiblaCompassScreen({ route }: any) {
       return { label: t.lowAccuracy, badgeColor: '#c98200', textColor: UI_COLORS.white, needsCalibrationPrompt: true, guidance: t.calibrationFigure8 };
     }
     if (headingAccuracy === 2) {
-      return { label: t.medium, badgeColor: UI_COLORS.accent, textColor: UI_COLORS.white, needsCalibrationPrompt: true, guidance: t.calibrationKeepFlat };
+      return { label: t.medium, badgeColor: UI_COLORS.mint, textColor: UI_COLORS.white, needsCalibrationPrompt: true, guidance: t.calibrationKeepFlat };
     }
     return { label: t.calibrated, badgeColor: UI_COLORS.primary, textColor: UI_COLORS.white, needsCalibrationPrompt: false, guidance: '' };
   }, [headingAccuracy, isCompassAvailable, t]);
@@ -516,7 +516,7 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: UI_COLORS.accent,
+    backgroundColor: UI_COLORS.primary,
     borderWidth: 3,
     borderColor: UI_COLORS.white,
     ...UI_SHADOWS.input,

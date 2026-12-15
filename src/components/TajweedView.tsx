@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
     marginBottom: 10,
   },
   tajweedText: {
@@ -188,8 +188,8 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   legendItemActive: {
-    borderColor: UI_COLORS.accent,
-    backgroundColor: 'rgba(45,127,184,0.15)',
+    borderColor: UI_COLORS.mint,
+    backgroundColor: 'rgba(93,219,146,0.15)',
   },
   legendDot: {
     width: 8,
@@ -202,20 +202,20 @@ const styles = StyleSheet.create({
     color: UI_COLORS.textMuted,
   },
   legendLabelActive: {
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
   },
   explanationBox: {
-    backgroundColor: 'rgba(45,127,184,0.06)',
+    backgroundColor: 'rgba(93,219,146,0.06)',
     borderRadius: UI_RADII.sm,
     borderWidth: 1,
-    borderColor: UI_COLORS.accent,
+    borderColor: UI_COLORS.mint,
     padding: 12,
     marginTop: 4,
   },
   explanationTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
     marginBottom: 6,
   },
   explanationText: {

@@ -57,6 +57,7 @@ function Tabs() {
         tabBarStyle: { backgroundColor: UI_COLORS.tabBar, borderTopColor: UI_COLORS.divider },
         tabBarActiveTintColor: UI_COLORS.tabActive,
         tabBarInactiveTintColor: UI_COLORS.tabInactive,
+        sceneStyle: { backgroundColor: UI_COLORS.background },
       }}
     >
       <Tab.Screen
@@ -101,6 +102,7 @@ export default function AppNavigator({ initialRouteName }: { initialRouteName: s
         ...statusBar,
         headerTintColor: UI_COLORS.tabActive,
         headerBackButtonDisplayMode: 'minimal',
+        contentStyle: { backgroundColor: UI_COLORS.background },
       }}
     >
       <Stack.Screen name="Onboarding" component={OnboardingScreen} options={{ headerShown: false }} />

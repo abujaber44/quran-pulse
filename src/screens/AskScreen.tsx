@@ -218,6 +218,27 @@ export default function AskScreen() {
               <Text style={styles.buttonText}>{t.askButton}</Text>
             </TouchableOpacity>
 
+            {!shown && !asking && !question.trim() && (
+              <View style={styles.intro}>
+                <View style={styles.introIcon}>
+                  <Ionicons name="library" size={26} color={UI_COLORS.gold} />
+                </View>
+                <Text style={styles.introText}>{t.askIntro}</Text>
+                <View style={styles.examples}>
+                  {[t.askExample1, t.askExample2, t.askExample3].map((example) => (
+                    <TouchableOpacity
+                      key={example}
+                      style={styles.example}
+                      onPress={() => setQuestion(example)}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.exampleText}>{example}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            )}
+
             {asking && (
               <View style={styles.loading}>
                 <ActivityIndicator color={UI_COLORS.tabActive} />
@@ -304,6 +325,23 @@ export default function AskScreen() {
               onSubmitEditing={() => void findVerses(query)}
               autoCorrect={false}
             />
+            {!results && !finding && !query.trim() && (
+              <View style={styles.examples}>
+                {[t.findExample1, t.findExample2, t.findExample3].map((example) => (
+                  <TouchableOpacity
+                    key={example}
+                    style={styles.example}
+                    onPress={() => {
+                      setQuery(example);
+                      void findVerses(example);
+                    }}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.exampleText}>{example}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
             {finding && (
               <View style={styles.loading}>
                 <ActivityIndicator color={UI_COLORS.tabActive} />
@@ -373,7 +411,7 @@ export default function AskScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 40, gap: 12 },
-  modes: { flexDirection: 'row', backgroundColor: UI_COLORS.card, borderRadius: UI_RADII.sm, padding: 4 },
+  modes: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.22)', borderRadius: UI_RADII.sm, padding: 4 },
   mode: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: UI_RADII.sm - 4 },
   modeActive: { backgroundColor: UI_COLORS.primary },
   modeText: { color: UI_COLORS.textMuted, fontWeight: '600', fontSize: 14 },
@@ -399,6 +437,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
+  intro: {
+    alignItems: 'center',
+    gap: 10,
+    padding: 16,
+    borderRadius: UI_RADII.xl,
+    borderWidth: 1,
+    borderColor: UI_COLORS.goldBorder,
+    backgroundColor: 'rgba(8,38,34,0.55)',
+  },
+  introIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: UI_COLORS.goldSoft },
+  introText: { color: UI_COLORS.textSoft, fontSize: 14, lineHeight: 21, textAlign: 'center' },
+  examples: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  example: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: UI_COLORS.mintBorder,
+    backgroundColor: UI_COLORS.mintSoft,
+  },
+  exampleText: { color: UI_COLORS.mint, fontSize: 13, fontWeight: '700' },
   questionInput: { minHeight: 90, textAlignVertical: 'top' },
   button: {
     flexDirection: 'row',

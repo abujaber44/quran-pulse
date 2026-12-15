@@ -16,6 +16,7 @@ import { fetchSurahs } from '../services/quranApi';
 import { searchVerses, type SearchResult } from '../services/aiService';
 import { hydrateSearchResults } from '../services/aiVerses';
 import ReportAiButton from '../components/ReportAiButton';
+import { NumberStar } from '../components/ui';
 import { AiConsentRequiredError, requestAiConsent } from '../services/aiConsent';
 import { getPageBookmark, getLastViewedPage, type PageBookmark } from './MushafReaderScreen';
 import { Ionicons } from '@expo/vector-icons';
@@ -204,28 +205,41 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
     [navigation, surahs]
   );
 
-  const renderBrowseSurah = ({ item }: { item: Surah }) => (
-    <TouchableOpacity
-      style={styles.surahRow}
-      onPress={() => navigateToSurah(item)}
-      accessibilityRole="button"
-    >
-      <Text style={styles.surahNumber}>{item.id}</Text>
-      <View style={styles.surahNames}>
-        {lang !== 'ar' && <Text style={styles.surahNameEnglish}>{item.name_simple}</Text>}
-        <Text style={styles.versesCount}>{item.verses_count} {t.verses}</Text>
-      </View>
-      <Text
-        style={[
-          styles.surahNameArabic,
-          { fontSize: arabicNameFontSize },
-          arabicFontFamily ? { fontFamily: arabicFontFamily } : null,
-        ]}
-      >
-        {item.name_arabic}
-      </Text>
-    </TouchableOpacity>
-  );
+  const renderBrowseSurah = ({ item }: { item: Surah }) => {
+    const place = (item as any).revelation_place as string | undefined;
+    const meta = [
+      place ? (place === 'makkah' ? t.meccan : t.medinan) : null,
+      `${item.verses_count} ${t.verses}`,
+    ].filter(Boolean).join(' · ');
+
+    return (
+      <TouchableOpacity style={styles.surahRow} onPress={() => navigateToSurah(item)} accessibilityRole="button">
+        <NumberStar value={item.id} />
+        <View style={styles.surahNames}>
+          {lang !== 'ar' && <Text style={styles.surahNameEnglish}>{item.name_simple}</Text>}
+          {lang === 'ar' && (
+            <Text style={[styles.surahNameArabicLead, arabicFontFamily ? { fontFamily: arabicFontFamily } : null]}>
+              {item.name_arabic}
+            </Text>
+          )}
+          <Text style={styles.versesCount}>{meta}</Text>
+        </View>
+        {lang !== 'ar' ? (
+          <Text
+            style={[
+              styles.surahNameArabic,
+              { fontSize: arabicNameFontSize + 2 },
+              arabicFontFamily ? { fontFamily: arabicFontFamily } : null,
+            ]}
+          >
+            {item.name_arabic}
+          </Text>
+        ) : (
+          <Chevron size={16} color={UI_COLORS.textLight} />
+        )}
+      </TouchableOpacity>
+    );
+  };
 
   const renderAiResult = ({ item }: { item: SearchResult }) => {
     const targetSurah = surahLookupById.get(item.surahId);
@@ -293,499 +307,333 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
       .slice(0, 5);
   }, [searchQuery, surahs, surahLookupById]);
 
-  return (
-    <GlassBackground isDark={isDark}>
-      <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
-      <View style={styles.container}>
+  const renderJuz = (juz: any) => {
+    const surahIds = Object.keys(juz.verse_mapping).map(Number);
+    const firstSurahId = surahIds[0];
+    const lastSurahId = surahIds[surahIds.length - 1];
+    const firstSurah = surahLookupById.get(firstSurahId);
+    const lastSurah = surahLookupById.get(lastSurahId);
+    const firstAyah = Number(juz.verse_mapping[String(firstSurahId)]?.split('-')[0] ?? 1);
+    const lastAyah = juz.verse_mapping[String(lastSurahId)]?.split('-')[1] ?? '';
+    const rangeText = firstSurah && lastSurah
+      ? `${lang === 'ar' ? firstSurah.name_arabic : firstSurah.name_simple} ${firstAyah} — ${lang === 'ar' ? lastSurah.name_arabic : lastSurah.name_simple} ${lastAyah}`
+      : '';
 
-        <LinkRows
-          style={styles.shortcuts}
-          rows={[
-            { key: 'listen', icon: 'headset-outline', label: t.listenToQuran, onPress: () => (navigation as any).navigate('QuranPlayer') },
-            { key: 'bookmarks', icon: 'bookmark-outline', label: t.myBookmarks, onPress: () => (navigation as any).navigate('Bookmarks') },
-          ]}
-        />
-
-        <View style={styles.tabBar}>
-          <TouchableOpacity
-            style={[styles.tabButton, browseMode === 'surah' && styles.tabButtonActive]}
-            onPress={() => setBrowseMode('surah')}
-          >
-            <Text style={[styles.tabButtonText, browseMode === 'surah' && styles.tabButtonTextActive]}>
-              {t.browseBySurah}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.tabButton, browseMode === 'juz' && styles.tabButtonActive]}
-            onPress={() => setBrowseMode('juz')}
-          >
-            <Text style={[styles.tabButtonText, browseMode === 'juz' && styles.tabButtonTextActive]}>
-              {t.browseByJuz}
-            </Text>
-          </TouchableOpacity>
+    return (
+      <TouchableOpacity
+        style={styles.surahRow}
+        onPress={() => navigation.navigate('MushafReader', { juzNumber: juz.juz_number })}
+        accessibilityRole="button"
+      >
+        <NumberStar value={juz.juz_number} />
+        <View style={styles.surahNames}>
+          <Text style={styles.surahNameEnglish}>{t.juz} {juz.juz_number}</Text>
+          <Text style={styles.versesCount} numberOfLines={1}>{rangeText}</Text>
         </View>
+        <Chevron size={16} color={UI_COLORS.textLight} />
+      </TouchableOpacity>
+    );
+  };
 
-        {browseMode === 'surah' && (
-          <View style={styles.practiceRow}>
-            <TouchableOpacity
-              style={styles.practiceRowButton}
-              activeOpacity={0.8}
-              onPress={() => setQuizVisible(true)}
-            >
-              <Text style={styles.practiceRowText}><Ionicons name="create-outline" size={15} /> {t.takeQuiz}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.practiceRowButton}
-              activeOpacity={0.8}
-              onPress={() => setPracticeVisible(true)}
-            >
-              <Text style={styles.practiceRowText}><Ionicons name="mic-outline" size={15} /> {t.practice}</Text>
-              {dueReviewCount > 0 && (
+  const mushafPage = savedBookmark?.page ?? lastViewedPage ?? null;
+
+  const actions: Array<{ key: string; icon: React.ComponentProps<typeof Ionicons>['name']; label: string; badge?: number; onPress: () => void }> = [
+    { key: 'listen', icon: 'headset', label: t.listenShort, onPress: () => navigation.navigate('QuranPlayer') },
+    { key: 'bookmarks', icon: 'bookmark', label: t.bookmarksShort, onPress: () => navigation.navigate('Bookmarks') },
+    { key: 'quiz', icon: 'help-circle', label: t.quizShort, onPress: () => setQuizVisible(true) },
+    { key: 'practice', icon: 'mic', label: t.practice, badge: dueReviewCount || undefined, onPress: () => setPracticeVisible(true) },
+  ];
+
+  const header = (
+    <View>
+      <TouchableOpacity
+        style={styles.mushafCard}
+        activeOpacity={0.85}
+        onPress={() => navigation.navigate('MushafReader', { juzNumber: 1, initialPage: mushafPage ?? 1 })}
+        accessibilityRole="button"
+      >
+        <View style={styles.mushafIcon}>
+          <Ionicons name="book" size={26} color={UI_COLORS.gold} />
+        </View>
+        <View style={styles.mushafText}>
+          <Text style={styles.mushafLabel}>{mushafPage ? t.continueFrom : t.readLikeMushaf}</Text>
+          <Text style={styles.mushafTitle}>
+            {mushafPage ? `${t.page} ${mushafPage}` : t.openMushaf}
+            {savedBookmark?.ayahNumber ? ` · ${t.ayah} ${savedBookmark.ayahNumber}` : ''}
+          </Text>
+          <View style={styles.mushafTrack}>
+            <View style={[styles.mushafFill, { width: `${Math.round(((mushafPage ?? 0) / 604) * 100)}%` }]} />
+          </View>
+        </View>
+        <Chevron size={18} color={UI_COLORS.textMuted} />
+      </TouchableOpacity>
+
+      <View style={styles.actions}>
+        {actions.map((action) => (
+          <TouchableOpacity key={action.key} style={styles.action} onPress={action.onPress} accessibilityRole="button">
+            <View style={styles.actionIcon}>
+              <Ionicons name={action.icon} size={22} color={UI_COLORS.mint} />
+              {action.badge ? (
                 <View style={styles.practiceBadge}>
-                  <Text style={styles.practiceBadgeText}>{dueReviewCount}</Text>
+                  <Text style={styles.practiceBadgeText}>{action.badge}</Text>
                 </View>
-              )}
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {browseMode === 'surah' ? (
-          <View style={styles.searchContainer}>
-            <View style={styles.searchWrapper}>
-              <TextInput
-                style={styles.searchInput}
-                placeholder={ASK_ENABLED ? t.surahSearchPlaceholder : t.searchPlaceholder}
-                placeholderTextColor="rgba(255,255,255,0.35)"
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="search"
-                onSubmitEditing={Keyboard.dismiss}
-              />
-
-              {searchQuery.length > 0 && (
-                <TouchableWithoutFeedback onPress={clearSearch}>
-                  <View style={styles.clearButton}>
-                    <Text style={styles.clearIcon}>×</Text>
-                  </View>
-                </TouchableWithoutFeedback>
-              )}
+              ) : null}
             </View>
-          </View>
-        ) : savedBookmark || lastViewedPage ? (
-          <TouchableOpacity
-            style={styles.continueReadingCard}
-            activeOpacity={0.8}
-            onPress={() =>
-              navigation.navigate('MushafReader', {
-                juzNumber: 1,
-                initialPage: savedBookmark?.page ?? lastViewedPage,
-              })
-            }
-          >
-            <Ionicons
-              name={savedBookmark ? 'bookmark' : 'time-outline'}
-              size={20}
-              color={savedBookmark ? '#f5a623' : 'rgba(255,255,255,0.55)'}
-            />
-            <View style={styles.continueReadingContent}>
-              <Text style={styles.continueReadingLabel}>{t.continueFrom}</Text>
-              <Text style={styles.continueReadingTitle}>
-                {t.page} {savedBookmark?.page ?? lastViewedPage}
-                {savedBookmark?.ayahNumber ? ` · ${t.ayah} ${savedBookmark.ayahNumber}` : ''}
-              </Text>
-            </View>
-            <Chevron size={18} color="rgba(255,255,255,0.3)" />
+            <Text style={styles.actionLabel} numberOfLines={1}>{action.label}</Text>
           </TouchableOpacity>
-        ) : null}
-
-        {isSearchMode && !isSearching && aiResults.length > 0 && (
-          <View style={styles.searchMetaBlock}>
-            <Text style={styles.searchMetaText}>
-              {aiResults.length} {t.versesFound}
-            </Text>
-            <Text style={styles.searchMetaHint}>{t.notExhaustiveHint}</Text>
-            <ReportAiButton
-              feature="search"
-              content={[searchQuery, ...aiResults.map((r) => `${r.verseKey}: ${r.relevance}`)].join('\n')}
-              light
-            />
-          </View>
-        )}
-
-        {isSearching && (
-          <View style={styles.loadingRow}>
-            <ActivityIndicator size="small" color={UI_COLORS.primary} />
-            <Text style={styles.loadingRowText}>
-              {t.aiSearching}
-            </Text>
-          </View>
-        )}
-
-        {isSearchMode && searchError && <Text style={styles.errorText}>{searchError}</Text>}
-        {isSearchMode && searchError && searchNeedsConsent && (
-          <TouchableOpacity onPress={enableAiSearch}>
-            <Text style={styles.consentLink}>{t.aiConsentEnable}</Text>
-          </TouchableOpacity>
-        )}
-
-        {isSearchMode ? (
-          <FlatList
-            data={aiResults}
-            keyExtractor={(item) => item.verseKey}
-            renderItem={renderAiResult}
-            contentContainerStyle={styles.list}
-            showsVerticalScrollIndicator={false}
-            ListHeaderComponent={
-              surahNameMatches.length > 0 ? (
-                <View style={styles.surahMatchSection}>
-                  {surahNameMatches.map((surah) => (
-                    <React.Fragment key={`surah-match-${surah.id}`}>
-                      {renderBrowseSurah({ item: surah })}
-                    </React.Fragment>
-                  ))}
-                </View>
-              ) : undefined
-            }
-            ListFooterComponent={
-              ASK_ENABLED && searchQuery.trim().length >= 2 ? (
-                <LinkRows
-                  rows={[{
-                    key: 'find',
-                    icon: 'sparkles-outline',
-                    label: t.findInAsk,
-                    onPress: () => (navigation as any).navigate('Ask', { mode: 'find', query: searchQuery.trim(), nonce: Date.now() }),
-                  }]}
-                />
-              ) : undefined
-            }
-            ListEmptyComponent={
-              !ASK_ENABLED && !isSearching && !searchError && surahNameMatches.length === 0 ? (
-                <Text style={styles.emptyText}>
-                  {searchQuery.trim().length < 2
-                    ? t.minCharsSearch
-                    : t.noVersesFound}
-                </Text>
-              ) : undefined
-            }
-          />
-        ) : browseMode === 'juz' ? (
-          <FlatList
-            data={juzData}
-            keyExtractor={(item) => `juz-${item.id ?? item.juz_number}`}
-            renderItem={({ item: juz }) => {
-              const surahIds = Object.keys(juz.verse_mapping).map(Number);
-              const firstSurahId = surahIds[0];
-              const lastSurahId = surahIds[surahIds.length - 1];
-              const firstSurah = surahLookupById.get(firstSurahId);
-              const lastSurah = surahLookupById.get(lastSurahId);
-              const firstAyahStr = juz.verse_mapping[String(firstSurahId)];
-              const firstAyah = firstAyahStr ? Number(firstAyahStr.split('-')[0]) : 1;
-              const lastAyahStr = juz.verse_mapping[String(lastSurahId)];
-              const lastAyah = lastAyahStr ? Number(lastAyahStr.split('-')[1]) : undefined;
-              const rangeText = firstSurah && lastSurah
-                ? `${lang === 'ar' ? firstSurah.name_arabic : firstSurah.name_simple} ${firstAyah} — ${lang === 'ar' ? lastSurah.name_arabic : lastSurah.name_simple} ${lastAyah ?? ''}`
-                : '';
-              return (
-                <TouchableOpacity
-                  style={styles.juzCard}
-                  onPress={() => navigation.navigate('MushafReader', { juzNumber: juz.juz_number })}
-                >
-                  <View style={styles.juzHeader}>
-                    <Text style={styles.juzNumber}>{t.juz} {juz.juz_number}</Text>
-                    <Text style={styles.versesCount}>{juz.verses_count} {t.verses}</Text>
-                  </View>
-                  <Text style={styles.juzRange}>{rangeText}</Text>
-                </TouchableOpacity>
-              );
-            }}
-            contentContainerStyle={styles.list}
-            showsVerticalScrollIndicator={false}
-          />
-        ) : (
-          <FlatList
-            data={surahs}
-            keyExtractor={(item) => item.id.toString()}
-            renderItem={renderBrowseSurah}
-            contentContainerStyle={styles.list}
-            showsVerticalScrollIndicator={false}
-            ListHeaderComponent={
-              !ASK_ENABLED && searchHistory.length > 0 ? (
-                <View style={styles.historySection}>
-                  <View style={styles.historyHeader}>
-                    <Text style={styles.historyTitle}>{t.recentSearches}</Text>
-                    <TouchableOpacity onPress={() => clearSearchHistory().then(() => setSearchHistory([]))}>
-                      <Text style={styles.historyClear}>{t.clearHistory}</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <View style={styles.historyChips}>
-                    {searchHistory.map((item, idx) => (
-                      <TouchableOpacity
-                        key={`${item.query}-${idx}`}
-                        style={styles.historyChip}
-                        onPress={() => setSearchQuery(item.query)}
-                      >
-                        <Text style={styles.historyChipText}>{item.query}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-              ) : undefined
-            }
-          />
-        )}
+        ))}
       </View>
 
-      <MemorizationQuizModal
-        visible={quizVisible}
-        onClose={() => setQuizVisible(false)}
-        bookmarks={memorizeBookmarks.map((b): BookmarkForQuiz => ({
-          surahId: b.surahId,
-          surahName: b.surahName,
-          ayahNum: b.ayahNum,
-          ayahText: b.ayahText,
-          translation: b.translation,
-        }))}
-      />
+      <View style={styles.segment}>
+        {(['surah', 'juz'] as const).map((mode) => (
+          <TouchableOpacity
+            key={mode}
+            style={[styles.segmentButton, browseMode === mode && styles.segmentButtonActive]}
+            onPress={() => {
+              if (mode === 'juz') clearSearch();
+              setBrowseMode(mode);
+            }}
+          >
+            <Text style={[styles.segmentText, browseMode === mode && styles.segmentTextActive]}>
+              {mode === 'surah' ? t.browseBySurah : t.browseByJuz}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
 
-      <RevealPracticeModal
-        visible={practiceVisible}
-        onClose={() => setPracticeVisible(false)}
-        bookmarks={memorizeBookmarks}
-      />
+      {browseMode === 'surah' ? (
+        <View style={styles.searchWrapper}>
+          <Ionicons name="search" size={17} color={UI_COLORS.textMuted} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder={ASK_ENABLED ? t.surahSearchPlaceholder : t.searchPlaceholder}
+            placeholderTextColor="rgba(255,255,255,0.35)"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            onSubmitEditing={Keyboard.dismiss}
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={clearSearch} hitSlop={10}>
+              <Ionicons name="close-circle" size={18} color={UI_COLORS.textMuted} />
+            </TouchableOpacity>
+          )}
+        </View>
+      ) : null}
+
+      {!ASK_ENABLED && !isSearchMode && browseMode === 'surah' && searchHistory.length > 0 ? (
+        <View style={styles.historySection}>
+          <View style={styles.historyHeader}>
+            <Text style={styles.historyTitle}>{t.recentSearches}</Text>
+            <TouchableOpacity onPress={() => clearSearchHistory().then(() => setSearchHistory([]))}>
+              <Text style={styles.historyClear}>{t.clearHistory}</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.historyChips}>
+            {searchHistory.map((item, idx) => (
+              <TouchableOpacity key={`${item.query}-${idx}`} style={styles.historyChip} onPress={() => setSearchQuery(item.query)}>
+                <Text style={styles.historyChipText}>{item.query}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {isSearchMode && !isSearching && aiResults.length > 0 && (
+        <View style={styles.searchMetaBlock}>
+          <Text style={styles.searchMetaText}>{aiResults.length} {t.versesFound}</Text>
+          <Text style={styles.searchMetaHint}>{t.notExhaustiveHint}</Text>
+          <ReportAiButton
+            feature="search"
+            content={[searchQuery, ...aiResults.map((r) => `${r.verseKey}: ${r.relevance}`)].join('\n')}
+            light
+          />
+        </View>
+      )}
+
+      {isSearching && (
+        <View style={styles.loadingRow}>
+          <ActivityIndicator size="small" color={UI_COLORS.mint} />
+          <Text style={styles.loadingRowText}>{t.aiSearching}</Text>
+        </View>
+      )}
+
+      {isSearchMode && searchError && <Text style={styles.errorText}>{searchError}</Text>}
+      {isSearchMode && searchError && searchNeedsConsent && (
+        <TouchableOpacity onPress={enableAiSearch}>
+          <Text style={styles.consentLink}>{t.aiConsentEnable}</Text>
+        </TouchableOpacity>
+      )}
+
+      {isSearchMode && surahNameMatches.length > 0 ? (
+        <View>
+          {surahNameMatches.map((surah) => (
+            <React.Fragment key={`surah-match-${surah.id}`}>{renderBrowseSurah({ item: surah })}</React.Fragment>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+
+  // One list for all three views, so typing never remounts the search field
+  const listData: any[] = isSearchMode ? aiResults : browseMode === 'juz' ? juzData : surahs;
+
+  return (
+    <GlassBackground isDark={isDark}>
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
+        <FlatList
+          data={listData}
+          keyExtractor={(item) =>
+            isSearchMode ? item.verseKey : browseMode === 'juz' ? `juz-${item.juz_number}` : `surah-${item.id}`
+          }
+          renderItem={({ item }) =>
+            isSearchMode
+              ? renderAiResult({ item })
+              : browseMode === 'juz'
+                ? renderJuz(item)
+                : renderBrowseSurah({ item })
+          }
+          ListHeaderComponent={header}
+          ListFooterComponent={
+            isSearchMode && ASK_ENABLED && searchQuery.trim().length >= 2 ? (
+              <LinkRows
+                rows={[{
+                  key: 'find',
+                  icon: 'sparkles-outline',
+                  label: t.findInAsk,
+                  onPress: () => navigation.navigate('Ask', { mode: 'find', query: searchQuery.trim(), nonce: Date.now() }),
+                }]}
+              />
+            ) : undefined
+          }
+          ListEmptyComponent={
+            isSearchMode && !ASK_ENABLED && !isSearching && !searchError && surahNameMatches.length === 0 ? (
+              <Text style={styles.emptyText}>
+                {searchQuery.trim().length < 2 ? t.minCharsSearch : t.noVersesFound}
+              </Text>
+            ) : undefined
+          }
+          contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        />
+
+        <MemorizationQuizModal
+          visible={quizVisible}
+          onClose={() => setQuizVisible(false)}
+          bookmarks={memorizeBookmarks.map((b): BookmarkForQuiz => ({
+            surahId: b.surahId,
+            surahName: b.surahName,
+            ayahNum: b.ayahNum,
+            ayahText: b.ayahText,
+            translation: b.translation,
+          }))}
+        />
+
+        <RevealPracticeModal
+          visible={practiceVisible}
+          onClose={() => setPracticeVisible(false)}
+          bookmarks={memorizeBookmarks}
+        />
       </SafeAreaView>
     </GlassBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  surahRow: {
+  safeArea: { flex: 1 },
+  list: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 },
+
+  mushafCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 56,
-    paddingHorizontal: 14,
-    marginVertical: 3,
-    borderRadius: UI_RADII.sm,
-    backgroundColor: UI_COLORS.card,
+    gap: 14,
+    backgroundColor: 'rgba(8,38,34,0.55)',
+    borderRadius: UI_RADII.xl,
+    borderWidth: 1,
+    borderColor: UI_COLORS.goldBorder,
+    padding: 16,
+    marginBottom: 14,
   },
-  surahNumber: { width: 34, textAlign: 'center', fontSize: 15, fontWeight: '700', color: UI_COLORS.accent },
-  surahNames: { flex: 1 },
-  surahNameEnglish: { fontSize: 15, color: UI_COLORS.white, fontWeight: '600' },
-  surahNameArabic: { fontSize: 22, color: UI_COLORS.white },
-  versesCount: { fontSize: 12, color: UI_COLORS.textMuted },
-  safeArea: { flex: 1 },
-  container: { flex: 1 },
-  searchContainer: {
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-  },
-  practiceRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginHorizontal: 16,
-    marginBottom: 12,
-  },
-  practiceRowButton: {
-    flex: 1,
-    flexDirection: 'row',
+  mushafIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: UI_COLORS.goldSoft,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 11,
-    backgroundColor: 'rgba(155,89,182,0.12)',
+  },
+  mushafText: { flex: 1 },
+  mushafLabel: { fontSize: 12, color: UI_COLORS.textMuted },
+  mushafTitle: { fontSize: 19, fontWeight: '800', color: UI_COLORS.white, marginTop: 2 },
+  mushafTrack: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden', marginTop: 10 },
+  mushafFill: { height: '100%', borderRadius: 2, backgroundColor: UI_COLORS.gold },
+
+  actions: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
+  action: { flex: 1, alignItems: 'center', gap: 6 },
+  actionIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: UI_COLORS.card,
     borderWidth: 1,
-    borderColor: 'rgba(155,89,182,0.3)',
-    borderRadius: UI_RADII.lg,
-  },
-  practiceRowText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: UI_COLORS.text,
-  },
-  practiceBadge: {
-    backgroundColor: 'rgba(155,89,182,0.4)',
-    borderRadius: UI_RADII.xl,
-    minWidth: 22,
+    borderColor: UI_COLORS.cardBorder,
     alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    justifyContent: 'center',
   },
-  practiceBadgeText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#e3c8ef',
+  actionLabel: { fontSize: 12, fontWeight: '600', color: UI_COLORS.textSoft },
+  practiceBadge: {
+    position: 'absolute',
+    top: -2,
+    end: -2,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: UI_COLORS.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5,
   },
+  practiceBadgeText: { fontSize: 11, fontWeight: '800', color: '#1d2b22' },
+
+  segment: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.22)', borderRadius: 14, padding: 4, marginBottom: 10 },
+  segmentButton: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 34, borderRadius: 11 },
+  segmentButtonActive: { backgroundColor: UI_COLORS.primary },
+  segmentText: { fontSize: 13, fontWeight: '700', color: UI_COLORS.textMuted },
+  segmentTextActive: { color: UI_COLORS.white },
+
   searchWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: UI_RADII.md,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    ...UI_SHADOWS.input,
-  },
-  searchInput: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    color: UI_COLORS.text,
-  },
-  clearButton: {
-    paddingHorizontal: 16,
-  },
-  clearIcon: {
-    fontSize: 20,
-    color: UI_COLORS.textMuted,
-  },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-    marginBottom: 8,
     gap: 8,
-  },
-  loadingRowText: {
-    fontSize: 13,
-    color: UI_COLORS.textMuted,
-  },
-  searchMetaBlock: {
-    paddingHorizontal: 16,
+    backgroundColor: UI_COLORS.card,
+    borderRadius: UI_RADII.sm,
+    borderWidth: 1,
+    borderColor: UI_COLORS.cardBorder,
+    paddingHorizontal: 12,
     marginBottom: 10,
   },
-  searchMetaText: {
-    fontSize: 13,
-    color: UI_COLORS.textMuted,
-    fontWeight: '600',
-  },
-  searchMetaHint: {
-    fontSize: 11.5,
-    color: 'rgba(255,255,255,0.4)',
-    marginTop: 2,
-  },
-  searchDoneButton: {
-    backgroundColor: UI_COLORS.primary,
-    borderRadius: UI_RADII.xl,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  searchDoneButtonText: {
-    color: UI_COLORS.white,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  consentLink: {
-    color: UI_COLORS.accent,
-    fontWeight: '700',
-    textAlign: 'center',
-    paddingVertical: 8,
-  },
-  errorText: {
-    color: UI_COLORS.danger,
-    textAlign: 'center',
+  searchInput: { flex: 1, fontSize: 15, color: UI_COLORS.white, paddingVertical: 11 },
+
+  surahRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 68,
+    paddingHorizontal: 14,
     marginBottom: 8,
-    fontSize: 13,
-    paddingHorizontal: 16,
-  },
-  shortcuts: { marginHorizontal: 16, marginTop: 8, marginBottom: 12 },
-  list: { paddingHorizontal: 16, paddingBottom: 22 },
-  searchResultCard: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    padding: 16,
-    marginVertical: 6,
-    borderRadius: UI_RADII.lg,
+    borderRadius: UI_RADII.md,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    ...UI_SHADOWS.card,
+    borderColor: UI_COLORS.cardBorder,
+    backgroundColor: UI_COLORS.card,
   },
-  darkCard: { backgroundColor: 'rgba(26, 38, 52, 0.75)', borderColor: 'rgba(255, 255, 255, 0.08)' },
-  surahMatchSection: {
-    marginBottom: 4,
-  },
-  resultBadgeRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  resultBadge: {
-    fontSize: 11,
-    color: UI_COLORS.white,
-    backgroundColor: UI_COLORS.accent,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
-    overflow: 'hidden',
-    fontWeight: '700',
-  },
-  searchResultMeta: {
-    fontSize: 12,
-    color: UI_COLORS.textMuted,
-    fontWeight: '600',
-  },
-  searchResultTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: UI_COLORS.text,
-  },
-  translationText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: UI_COLORS.textMuted,
-    marginTop: 4,
-  },
-  relevanceWrap: {
-    flexDirection: 'row',
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: UI_COLORS.border,
-  },
-  relevanceLabel: {
-    fontSize: 13,
-    color: UI_COLORS.accent,
-  },
-  relevanceText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 18,
-    color: UI_COLORS.textMuted,
-    fontStyle: 'italic',
-  },
-  emptyText: {
-    fontSize: 15,
-    color: UI_COLORS.textMuted,
-    textAlign: 'center',
-    marginTop: 40,
-  },
-  tabBar: {
-    flexDirection: 'row',
-    marginHorizontal: 16,
-    marginBottom: 12,
-    borderRadius: UI_RADII.md,
-    overflow: 'hidden',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
-  tabButton: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: 'center',
-    borderRadius: UI_RADII.md,
-  },
-  tabButtonActive: {
-    backgroundColor: UI_COLORS.primary,
-  },
-  tabButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: UI_COLORS.textMuted,
-  },
-  tabButtonTextActive: {
-    color: UI_COLORS.white,
-  },
+  surahNames: { flex: 1 },
+  surahNameEnglish: { fontSize: 16, color: UI_COLORS.white, fontWeight: '700' },
+  surahNameArabic: { color: UI_COLORS.gold },
+  surahNameArabicLead: { fontSize: 21, color: UI_COLORS.white },
+  versesCount: { fontSize: 12, color: UI_COLORS.textMuted, marginTop: 2 },
   historySection: {
     marginBottom: 12,
   },
@@ -822,58 +670,108 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: UI_COLORS.text,
   },
-  juzCard: {
+  searchMetaBlock: {
+    paddingHorizontal: 16,
+    marginBottom: 10,
+  },
+  searchMetaText: {
+    fontSize: 13,
+    color: UI_COLORS.textMuted,
+    fontWeight: '600',
+  },
+  searchMetaHint: {
+    fontSize: 11.5,
+    color: 'rgba(255,255,255,0.4)',
+    marginTop: 2,
+  },
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+    marginBottom: 8,
+    gap: 8,
+  },
+  loadingRowText: {
+    fontSize: 13,
+    color: UI_COLORS.textMuted,
+  },
+  errorText: {
+    color: UI_COLORS.danger,
+    textAlign: 'center',
+    marginBottom: 8,
+    fontSize: 13,
+    paddingHorizontal: 16,
+  },
+  consentLink: {
+    color: UI_COLORS.mint,
+    fontWeight: '700',
+    textAlign: 'center',
+    paddingVertical: 8,
+  },
+  emptyText: {
+    fontSize: 15,
+    color: UI_COLORS.textMuted,
+    textAlign: 'center',
+    marginTop: 40,
+  },
+  searchResultCard: {
     backgroundColor: 'rgba(255,255,255,0.08)',
-    padding: 20,
-    marginVertical: 8,
+    padding: 16,
+    marginVertical: 6,
     borderRadius: UI_RADII.lg,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.15)',
-    borderLeftWidth: 5,
-    borderLeftColor: UI_COLORS.accent,
     ...UI_SHADOWS.card,
   },
-  juzHeader: {
+  resultBadgeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 8,
   },
-  juzNumber: {
+  resultBadge: {
+    fontSize: 11,
+    color: UI_COLORS.white,
+    backgroundColor: UI_COLORS.primary,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+    overflow: 'hidden',
+    fontWeight: '700',
+  },
+  searchResultMeta: {
+    fontSize: 12,
+    color: UI_COLORS.textMuted,
+    fontWeight: '600',
+  },
+  searchResultTitle: {
     fontSize: 18,
     fontWeight: '700',
     color: UI_COLORS.text,
   },
-  juzRange: {
-    fontSize: 13,
+  translationText: {
+    fontSize: 14,
+    lineHeight: 20,
     color: UI_COLORS.textMuted,
-    marginTop: 6,
+    marginTop: 4,
   },
-  continueReadingCard: {
+  relevanceWrap: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 16,
-    marginBottom: 12,
-    padding: 14,
-    backgroundColor: 'rgba(45,127,184,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(45,127,184,0.25)',
-    borderRadius: UI_RADII.lg,
-    gap: 12,
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: UI_COLORS.border,
   },
-  continueReadingContent: {
+  relevanceLabel: {
+    fontSize: 13,
+    color: UI_COLORS.mint,
+  },
+  relevanceText: {
     flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    color: UI_COLORS.textMuted,
+    fontStyle: 'italic',
   },
-  continueReadingLabel: {
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.5)',
-    fontWeight: '600',
-  },
-  continueReadingTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: UI_COLORS.white,
-    marginTop: 2,
-  },
-  darkText: { color: UI_COLORS.white },
-  darkMutedText: { color: '#a8b3bd' },
 });

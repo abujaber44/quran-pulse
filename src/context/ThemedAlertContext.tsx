@@ -41,7 +41,7 @@ type ThemedAlertContextValue = {
 const ThemedAlertContext = createContext<ThemedAlertContextValue | undefined>(undefined);
 
 const VARIANT_ACCENT: Record<ThemedAlertVariant, string> = {
-  info: UI_COLORS.accent,
+  info: UI_COLORS.primary,
   success: UI_COLORS.primary,
   danger: UI_COLORS.danger,
 };
@@ -93,7 +93,7 @@ export function ThemedAlertProvider({ children }: { children: React.ReactNode })
     [hideAlert, showAlert]
   );
 
-  const accentColor = alertState ? VARIANT_ACCENT[alertState.variant] : UI_COLORS.accent;
+  const accentColor = alertState ? VARIANT_ACCENT[alertState.variant] : UI_COLORS.primary;
   const useVerticalButtons = !!alertState && alertState.buttons.length > 2;
 
   return (

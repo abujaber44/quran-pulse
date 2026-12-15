@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { DarkTheme, NavigationContainer } from '@react-navigation/native';
-import { AppState } from 'react-native';
+import { AppState, View } from 'react-native';
 import * as Font from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import DirectionRoot from './src/components/DirectionRoot';
-import { useLanguage } from './src/i18n';
 import { navigationRef, flushPendingNavigation } from './src/navigation/navigationRef';
 import { handleNotificationResponse } from './src/services/notificationDeepLink';
 import { refreshAthanSchedule } from './src/services/athanScheduler';
@@ -15,6 +14,7 @@ import { AudioProvider } from './src/context/AudioContext';
 import { SettingsProvider } from './src/context/SettingsContext';
 import { ThemedAlertProvider } from './src/context/ThemedAlertContext';
 import { CUSTOM_FONT_ASSETS } from './src/theme/fonts';
+import { UI_COLORS } from './src/theme/ui';
 import LanguageProvider from './src/i18n/LanguageProvider';
 
 import AppNavigator from './src/navigation/AppNavigator';
@@ -31,12 +31,25 @@ Notifications.setNotificationHandler({
   }),
 });
 
+// Every surface is dark, so nothing white can show while a screen is loading
+const AppTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: UI_COLORS.background,
+    card: UI_COLORS.header,
+    border: UI_COLORS.divider,
+  },
+};
+
 function Navigation({ initialRouteName }: { initialRouteName: string }) {
-  const { isRTL } = useLanguage();
+  // The navigator stays left-to-right so the back button and the swipe-back
+  // edge are in the same place in both languages. Screen content still
+  // mirrors in Arabic through DirectionRoot.
   return (
     <NavigationContainer
-      theme={DarkTheme}
-      direction={isRTL ? 'rtl' : 'ltr'}
+      theme={AppTheme}
+      direction="ltr"
       ref={navigationRef}
       onReady={flushPendingNavigation}
     >
@@ -106,7 +119,7 @@ export default function App() {
   }, []);
 
   if (!fontsLoaded || !initialRoute) {
-    return null; // Loading screen
+    return <View style={{ flex: 1, backgroundColor: UI_COLORS.background }} />;
   }
 
   return (

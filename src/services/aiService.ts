@@ -28,8 +28,40 @@ async function getCached<T>(key: string): Promise<T | null> {
   }
 }
 
+const CACHE_MAX_ENTRIES = 60;
+let prunedThisSession = false;
+
+/**
+ * Keeps the on-device cache small: drops expired entries (which would otherwise
+ * linger forever if never read again) and trims to the newest few dozen.
+ */
+async function pruneCache(): Promise<void> {
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(CACHE_PREFIX));
+    if (keys.length === 0) return;
+    const pairs = await AsyncStorage.multiGet(keys);
+    const live: Array<{ key: string; ts: number }> = [];
+    const drop: string[] = [];
+    for (const [key, raw] of pairs) {
+      let ts = 0;
+      try { ts = (JSON.parse(raw ?? '{}') as { ts?: number }).ts ?? 0; } catch { /* corrupt entry */ }
+      if (!ts || Date.now() - ts > CACHE_TTL_MS) drop.push(key);
+      else live.push({ key, ts });
+    }
+    live.sort((a, b) => b.ts - a.ts);
+    drop.push(...live.slice(CACHE_MAX_ENTRIES).map((e) => e.key));
+    if (drop.length > 0) await AsyncStorage.multiRemove(drop);
+  } catch {
+    // Best effort
+  }
+}
+
 function setCache(key: string, data: unknown): void {
   void AsyncStorage.setItem(key, JSON.stringify({ ts: Date.now(), data })).catch(() => {});
+  if (!prunedThisSession) {
+    prunedThisSession = true;
+    void pruneCache();
+  }
 }
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };

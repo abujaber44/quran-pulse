@@ -15,7 +15,7 @@
         "UIViewControllerBasedStatusBarAppearance": true,
         "NSAlarmKitUsageDescription": "Quran Pulse uses alarms to sound the athan at prayer times."
       },
-      "userInterfaceStyle": "light",
+      "userInterfaceStyle": "dark",
       "privacyManifests": {
         "NSPrivacyAccessedAPITypes": [
           {
@@ -98,6 +98,7 @@
         }
       ],
       "./plugins/withAthanSounds",
+      "./plugins/withDarkWindow",
       "./plugins/withPrayerCountdownWidget",
       [
         "expo-splash-screen",

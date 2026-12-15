@@ -699,7 +699,7 @@ const styles = StyleSheet.create({
   soundTestButton: {
     marginTop: 10,
     alignSelf: 'flex-start',
-    backgroundColor: UI_COLORS.accent,
+    backgroundColor: UI_COLORS.primary,
     borderRadius: UI_RADII.md,
     paddingHorizontal: 14,
     paddingVertical: 10,

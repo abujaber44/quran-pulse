@@ -499,7 +499,7 @@ export default function CalendarScreen() {
 
         <View style={styles.navigation}>
           <TouchableOpacity style={styles.navChevron} onPress={() => changeMonth(-1)}>
-            <Chevron back size={18} color={UI_COLORS.accent} />
+            <Chevron back size={18} color={UI_COLORS.mint} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -516,7 +516,7 @@ export default function CalendarScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.navChevron} onPress={() => changeMonth(1)}>
-            <Chevron size={18} color={UI_COLORS.accent} />
+            <Chevron size={18} color={UI_COLORS.mint} />
           </TouchableOpacity>
         </View>
 
@@ -708,7 +708,7 @@ export default function CalendarScreen() {
                     disabled={loadingReflection}
                   >
                     {loadingReflection ? (
-                      <ActivityIndicator size="small" color={UI_COLORS.accent} />
+                      <ActivityIndicator size="small" color={UI_COLORS.mint} />
                     ) : (
                       <Text style={styles.reflectionButtonText}>{t.aiReflection}</Text>
                     )}
@@ -733,11 +733,11 @@ export default function CalendarScreen() {
 
                 <View style={styles.pickerYearRow}>
                   <TouchableOpacity style={styles.pickerYearBtn} onPress={() => setPickerYear((y) => y - 1)}>
-                    <Chevron back size={18} color={UI_COLORS.accent} />
+                    <Chevron back size={18} color={UI_COLORS.mint} />
                   </TouchableOpacity>
                   <Text style={styles.pickerYearText}>{pickerYear}</Text>
                   <TouchableOpacity style={styles.pickerYearBtn} onPress={() => setPickerYear((y) => y + 1)}>
-                    <Chevron size={18} color={UI_COLORS.accent} />
+                    <Chevron size={18} color={UI_COLORS.mint} />
                   </TouchableOpacity>
                 </View>
 
@@ -867,7 +867,7 @@ const styles = StyleSheet.create({
   },
   fridayCell: { backgroundColor: UI_COLORS.friday },
   todayCell: { backgroundColor: UI_COLORS.primary },
-  selectedCell: { borderColor: UI_COLORS.accent, borderWidth: 2 },
+  selectedCell: { borderColor: UI_COLORS.mint, borderWidth: 2 },
   hijriDay: { fontSize: 15, fontWeight: '700', color: UI_COLORS.text },
   gregDay: { fontSize: 11, color: UI_COLORS.textMuted, marginTop: 2 },
   todayText: { color: UI_COLORS.white },
@@ -1130,26 +1130,26 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: UI_RADII.sm,
     borderWidth: 1,
-    borderColor: UI_COLORS.accent,
+    borderColor: UI_COLORS.mint,
     alignItems: 'center',
   },
   reflectionButtonText: {
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
     fontSize: 14,
     fontWeight: '700',
   },
   reflectionBox: {
     marginTop: 14,
     padding: 12,
-    backgroundColor: 'rgba(45,127,184,0.15)',
+    backgroundColor: 'rgba(93,219,146,0.15)',
     borderRadius: UI_RADII.sm,
     borderLeftWidth: 3,
-    borderLeftColor: UI_COLORS.accent,
+    borderLeftColor: UI_COLORS.mint,
   },
   reflectionLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
     marginBottom: 6,
   },
   reflectionText: {

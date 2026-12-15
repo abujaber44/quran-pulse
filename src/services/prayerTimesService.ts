@@ -243,6 +243,8 @@ export interface NextPrayerFromCache {
   previousAt: Date | null;
   previousName: PrayerName | null;
   city: string;
+  /** Today's row of the schedule, for showing all five times at a glance. */
+  today: PrayerScheduleDay | null;
 }
 
 /**
@@ -266,6 +268,7 @@ export async function getNextPrayerFromCache(now: Date = new Date()): Promise<Ne
       previousAt: previous?.at ?? null,
       previousName: previous?.name ?? null,
       city,
+      today: days.find((day) => day.dateKey === toLocalDateKey(now)) ?? null,
     };
   } catch {
     return null;

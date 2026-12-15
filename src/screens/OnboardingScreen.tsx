@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.25)',
   },
   dotActive: {
-    backgroundColor: UI_COLORS.accent,
+    backgroundColor: UI_COLORS.primary,
     width: 22,
   },
   card: {
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
   welcome: {
     fontSize: 14,
     fontWeight: '700',
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
     textAlign: 'center',
     marginBottom: 6,
   },
@@ -309,7 +309,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   detectButton: {
-    backgroundColor: UI_COLORS.accent,
+    backgroundColor: UI_COLORS.primary,
     borderRadius: UI_RADII.md,
     paddingVertical: 12,
     alignItems: 'center',

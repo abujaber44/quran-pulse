@@ -8,7 +8,7 @@ import {
   TextInput,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchSurahs } from '../services/quranApi';
 import { getBookmarks, removeBookmark, updateBookmarkNote, Bookmark, BookmarkTag } from '../services/bookmarkService';
 import { useNavigation } from '@react-navigation/native';
@@ -36,6 +36,7 @@ type RootStackParamList = {
 };
 
 export default function BookmarksScreen({ route }: any) {
+  const insets = useSafeAreaInsets();
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [surahs, setSurahs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -130,18 +131,22 @@ export default function BookmarksScreen({ route }: any) {
   const renderItem = ({ item }: { item: Bookmark }) => (
     <TouchableOpacity style={styles.card} onPress={() => handlePress(item)}>
       <View style={styles.header}>
-        <View>
+        <View style={styles.headerText}>
           <Text style={styles.surahName}>{surahName(item.surahId, item.surahName)}</Text>
           <Text style={styles.ayahNumber}>{t.ayah} {item.ayahNum}</Text>
         </View>
-        <View style={styles.headerRight}>
-          <View style={[styles.tagPill, item.tag === 'memorize' ? styles.tagMemorize : styles.tagRead]}>
-            <Text style={styles.tagPillText}>{getTagLabel(item.tag)}</Text>
-          </View>
-        <TouchableOpacity onPress={() => handleRemove(item.surahId, item.ayahNum)}>
-          <Text style={styles.removeText}>{t.remove}</Text>
-        </TouchableOpacity>
+        <View style={[styles.tagPill, item.tag === 'memorize' ? styles.tagMemorize : styles.tagRead]}>
+          <Text style={styles.tagPillText}>{getTagLabel(item.tag)}</Text>
         </View>
+        <TouchableOpacity
+          style={styles.removeButton}
+          onPress={() => handleRemove(item.surahId, item.ayahNum)}
+          accessibilityRole="button"
+          accessibilityLabel={t.remove}
+          hitSlop={8}
+        >
+          <Ionicons name="trash-outline" size={17} color={UI_COLORS.textMuted} />
+        </TouchableOpacity>
       </View>
 
       <Text
@@ -290,7 +295,7 @@ export default function BookmarksScreen({ route }: any) {
         data={visibleBookmarks}
         keyExtractor={(item) => `${item.surahId}-${item.ayahNum}`}
         renderItem={renderItem}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
       />
 
       <RevealPracticeModal
@@ -339,28 +344,19 @@ const styles = StyleSheet.create({
   },
   list: { paddingHorizontal: 16, paddingBottom: 24 },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    padding: 20,
+    backgroundColor: UI_COLORS.card,
     borderRadius: UI_RADII.lg,
-    marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    ...UI_SHADOWS.card,
+    borderColor: UI_COLORS.cardBorder,
+    padding: 14,
+    marginBottom: 10,
   },
   darkCard: {
     backgroundColor: 'rgba(26, 38, 52, 0.75)',
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 12,
-  },
-  headerRight: {
-    alignItems: 'flex-end',
-    gap: 8,
-  },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  headerText: { flex: 1 },
   tagPill: {
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -370,7 +366,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(31,157,85,0.2)',
   },
   tagRead: {
-    backgroundColor: 'rgba(45,127,184,0.2)',
+    backgroundColor: 'rgba(93,219,146,0.2)',
   },
   tagPillText: {
     fontSize: 11,
@@ -382,18 +378,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: UI_COLORS.text,
   },
-  ayahNumber: {
-    fontSize: 16,
-    color: UI_COLORS.accent,
-    marginTop: 4,
-  },
-  removeText: {
-    color: UI_COLORS.danger,
-    fontWeight: '700',
-    fontSize: 14,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-  },
+  ayahNumber: { fontSize: 13, color: UI_COLORS.mint, marginTop: 2 },
+  removeButton: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.2)' },
   ayahText: {
     fontSize: 26,
     textAlign: 'right',
@@ -488,7 +474,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   pageBookmarkOpen: {
-    backgroundColor: 'rgba(45,127,184,0.2)',
+    backgroundColor: 'rgba(93,219,146,0.2)',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: UI_RADII.sm,
@@ -496,7 +482,7 @@ const styles = StyleSheet.create({
   pageBookmarkOpenText: {
     fontSize: 13,
     fontWeight: '600',
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
   },
   pageBookmarkRemove: {
     fontSize: 13,
