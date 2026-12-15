@@ -1,4 +1,9 @@
-import { computePrayerScheduleWindow, parsePrayerTime, toLocalDateKey } from './prayerTimesService';
+import {
+  computePrayerScheduleWindow,
+  findPrayersAround,
+  parsePrayerTime,
+  toLocalDateKey,
+} from './prayerTimesService';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn().mockResolvedValue(null),
@@ -82,5 +87,26 @@ describe('computePrayerScheduleWindow', () => {
     const first = computePrayerScheduleWindow(CARLSTADT, 2, startDate, 3);
     const second = computePrayerScheduleWindow(CARLSTADT, 2, startDate, 3);
     expect(first).toEqual(second);
+  });
+});
+
+describe('a city far from the phone', () => {
+  const MAKKAH = { latitude: 21.4225, longitude: 39.8262 };
+  const days = computePrayerScheduleWindow(MAKKAH, 2, new Date(2026, 11, 13, 12), 5);
+  const next = (utc: string) => findPrayersAround(days, new Date(utc)).next;
+  const minutesFrom = (at: Date | undefined, utc: string) =>
+    Math.abs((at?.getTime() ?? 0) - Date.parse(utc)) / 60000;
+
+  // Makkah is UTC+3: Fajr on 15 Dec is about 02:44 UTC, Dhuhr about 09:17 UTC.
+  it('finds Fajr on the evening before, whatever the phone calls that day', () => {
+    const fajr = next('2026-12-15T01:00:00Z');
+    expect(fajr?.name).toBe('Fajr');
+    expect(minutesFrom(fajr?.at, '2026-12-15T02:44:00Z')).toBeLessThan(10);
+  });
+
+  it('moves on to Dhuhr after that Fajr', () => {
+    const dhuhr = next('2026-12-15T04:04:00Z');
+    expect(dhuhr?.name).toBe('Dhuhr');
+    expect(minutesFrom(dhuhr?.at, '2026-12-15T09:17:00Z')).toBeLessThan(10);
   });
 });

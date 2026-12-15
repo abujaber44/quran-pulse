@@ -22,6 +22,8 @@ import { useLanguage } from '../i18n';
 import { fetchSurahs, getSurahStartPage } from '../services/quranApi';
 import { getPageDataUri, getPageImageUrl, prefetchAroundPage } from '../services/mushafPageService';
 import { recordKhatmahPage } from '../services/khatmahService';
+import DirectionRoot from '../components/DirectionRoot';
+import { ltr } from '../utils/ltr';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const TOTAL_PAGES = 604;
@@ -255,7 +257,7 @@ export default function MushafReaderScreen({ route }: any) {
             hitSlop={{ top: 8, bottom: 8 }}
           >
             <Text style={styles.topBarText}>{t.juz} {currentJuz}</Text>
-            <Text style={styles.topBarPage}>{currentPage} / {TOTAL_PAGES}</Text>
+            <Text style={styles.topBarPage}>{ltr(`${currentPage} / ${TOTAL_PAGES}`)}</Text>
             <Ionicons name="chevron-down" size={14} color="rgba(255,255,255,0.45)" />
           </TouchableOpacity>
           <TouchableOpacity onPress={handleBookmarkPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -267,134 +269,140 @@ export default function MushafReaderScreen({ route }: any) {
           </TouchableOpacity>
         </View>
 
-        <FlatList
-          ref={flatListRef}
-          data={allPages}
-          keyExtractor={(item) => `page-${item}`}
-          renderItem={renderPage}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          initialScrollIndex={startIndex}
-          getItemLayout={(_, index) => ({
-            length: SCREEN_WIDTH,
-            offset: SCREEN_WIDTH * index,
-            index,
-          })}
-          onViewableItemsChanged={onViewableItemsChanged}
-          viewabilityConfig={viewabilityConfig}
-          inverted
-          removeClippedSubviews
-          maxToRenderPerBatch={3}
-          windowSize={3}
-        />
+        <View style={styles.pager}>
+          <FlatList
+            ref={flatListRef}
+            data={allPages}
+            keyExtractor={(item) => `page-${item}`}
+            renderItem={renderPage}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            initialScrollIndex={startIndex}
+            getItemLayout={(_, index) => ({
+              length: SCREEN_WIDTH,
+              offset: SCREEN_WIDTH * index,
+              index,
+            })}
+            onViewableItemsChanged={onViewableItemsChanged}
+            viewabilityConfig={viewabilityConfig}
+            inverted
+            removeClippedSubviews
+            maxToRenderPerBatch={3}
+            windowSize={3}
+          />
+        </View>
 
         <Modal visible={showBookmarkModal} transparent animationType="fade" onRequestClose={() => setShowBookmarkModal(false)}>
-          <Pressable style={styles.modalBackdrop} onPress={() => setShowBookmarkModal(false)}>
-            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-              <Pressable style={styles.modalCard} onPress={() => undefined}>
-                <Text style={styles.modalTitle}>{t.saveBookmark}</Text>
-                <Text style={styles.modalSubtitle}>{t.page} {currentPage}</Text>
-                <Text style={styles.modalLabel}>{t.enterAyahNumber}</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder={t.ayah}
-                  placeholderTextColor="rgba(255,255,255,0.3)"
-                  value={ayahInput}
-                  onChangeText={setAyahInput}
-                  keyboardType="number-pad"
-                  autoFocus
-                />
-                <View style={styles.modalButtons}>
-                  <TouchableOpacity style={styles.modalCancel} onPress={() => setShowBookmarkModal(false)}>
-                    <Text style={styles.modalCancelText}>{t.cancel}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.modalSave} onPress={handleSaveBookmark}>
-                    <Text style={styles.modalSaveText}>{t.savePageBookmark}</Text>
-                  </TouchableOpacity>
-                </View>
-              </Pressable>
-            </KeyboardAvoidingView>
-          </Pressable>
+          <DirectionRoot>
+            <Pressable style={styles.modalBackdrop} onPress={() => setShowBookmarkModal(false)}>
+              <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                <Pressable style={styles.modalCard} onPress={() => undefined}>
+                  <Text style={styles.modalTitle}>{t.saveBookmark}</Text>
+                  <Text style={styles.modalSubtitle}>{t.page} {currentPage}</Text>
+                  <Text style={styles.modalLabel}>{t.enterAyahNumber}</Text>
+                  <TextInput
+                    style={styles.modalInput}
+                    placeholder={t.ayah}
+                    placeholderTextColor="rgba(255,255,255,0.3)"
+                    value={ayahInput}
+                    onChangeText={setAyahInput}
+                    keyboardType="number-pad"
+                    autoFocus
+                  />
+                  <View style={styles.modalButtons}>
+                    <TouchableOpacity style={styles.modalCancel} onPress={() => setShowBookmarkModal(false)}>
+                      <Text style={styles.modalCancelText}>{t.cancel}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.modalSave} onPress={handleSaveBookmark}>
+                      <Text style={styles.modalSaveText}>{t.savePageBookmark}</Text>
+                    </TouchableOpacity>
+                  </View>
+                </Pressable>
+              </KeyboardAvoidingView>
+            </Pressable>
+          </DirectionRoot>
         </Modal>
 
         <Modal visible={showJumpModal} transparent animationType="fade" onRequestClose={() => setShowJumpModal(false)}>
-          <Pressable style={styles.modalBackdrop} onPress={() => setShowJumpModal(false)}>
-            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-              <Pressable style={[styles.modalCard, styles.jumpCard]} onPress={() => undefined}>
-                <Text style={styles.modalTitle}>{t.jumpTo}</Text>
-                <View style={styles.jumpTabs}>
-                  {([
-                    ['surah', t.surahTab],
-                    ['juz', t.juz],
-                    ['page', t.pageTab],
-                  ] as const).map(([key, label]) => (
-                    <TouchableOpacity
-                      key={key}
-                      style={[styles.jumpTabBtn, jumpTab === key && styles.jumpTabBtnActive]}
-                      onPress={() => setJumpTab(key)}
-                    >
-                      <Text style={[styles.jumpTabText, jumpTab === key && styles.jumpTabTextActive]}>{label}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-
-                {jumpTab === 'surah' && (
-                  <FlatList
-                    data={surahList}
-                    keyExtractor={(item) => `s-${item.id}`}
-                    style={styles.jumpList}
-                    renderItem={({ item }) => (
-                      <TouchableOpacity style={styles.jumpRow} onPress={() => jumpToPage(getSurahStartPage(item.id))}>
-                        <Text style={styles.jumpRowNum}>{item.id}</Text>
-                        <Text style={styles.jumpRowName}>
-                          {lang === 'ar' ? item.name_arabic : item.name_simple}
-                        </Text>
-                        <Text style={styles.jumpRowPage}>{t.page} {getSurahStartPage(item.id)}</Text>
-                      </TouchableOpacity>
-                    )}
-                    ListEmptyComponent={<ActivityIndicator color="rgba(255,255,255,0.4)" style={{ marginVertical: 24 }} />}
-                  />
-                )}
-
-                {jumpTab === 'juz' && (
-                  <View style={styles.juzGrid}>
-                    {Array.from({ length: 30 }, (_, i) => i + 1).map((j) => (
+          <DirectionRoot>
+            <Pressable style={styles.modalBackdrop} onPress={() => setShowJumpModal(false)}>
+              <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                <Pressable style={[styles.modalCard, styles.jumpCard]} onPress={() => undefined}>
+                  <Text style={styles.modalTitle}>{t.jumpTo}</Text>
+                  <View style={styles.jumpTabs}>
+                    {([
+                      ['surah', t.surahTab],
+                      ['juz', t.juz],
+                      ['page', t.pageTab],
+                    ] as const).map(([key, label]) => (
                       <TouchableOpacity
-                        key={j}
-                        style={[styles.juzCell, j === currentJuz && styles.juzCellActive]}
-                        onPress={() => jumpToPage(getJuzStartPage(j))}
+                        key={key}
+                        style={[styles.jumpTabBtn, jumpTab === key && styles.jumpTabBtnActive]}
+                        onPress={() => setJumpTab(key)}
                       >
-                        <Text style={[styles.juzCellText, j === currentJuz && styles.juzCellTextActive]}>{j}</Text>
+                        <Text style={[styles.jumpTabText, jumpTab === key && styles.jumpTabTextActive]}>{label}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
-                )}
 
-                {jumpTab === 'page' && (
-                  <View>
-                    <Text style={styles.modalLabel}>{t.goToPage} (1–{TOTAL_PAGES})</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      placeholder={t.page}
-                      placeholderTextColor="rgba(255,255,255,0.3)"
-                      value={pageInput}
-                      onChangeText={setPageInput}
-                      keyboardType="number-pad"
-                      autoFocus
-                      onSubmitEditing={() => pageInput.trim() && jumpToPage(Number(pageInput.trim()))}
+                  {jumpTab === 'surah' && (
+                    <FlatList
+                      data={surahList}
+                      keyExtractor={(item) => `s-${item.id}`}
+                      style={styles.jumpList}
+                      renderItem={({ item }) => (
+                        <TouchableOpacity style={styles.jumpRow} onPress={() => jumpToPage(getSurahStartPage(item.id))}>
+                          <Text style={styles.jumpRowNum}>{item.id}</Text>
+                          <Text style={styles.jumpRowName}>
+                            {lang === 'ar' ? item.name_arabic : item.name_simple}
+                          </Text>
+                          <Text style={styles.jumpRowPage}>{t.page} {getSurahStartPage(item.id)}</Text>
+                        </TouchableOpacity>
+                      )}
+                      ListEmptyComponent={<ActivityIndicator color="rgba(255,255,255,0.4)" style={{ marginVertical: 24 }} />}
                     />
-                    <TouchableOpacity
-                      style={styles.modalSave}
-                      onPress={() => pageInput.trim() && jumpToPage(Number(pageInput.trim()))}
-                    >
-                      <Text style={styles.modalSaveText}>{t.go}</Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </Pressable>
-            </KeyboardAvoidingView>
-          </Pressable>
+                  )}
+
+                  {jumpTab === 'juz' && (
+                    <View style={styles.juzGrid}>
+                      {Array.from({ length: 30 }, (_, i) => i + 1).map((j) => (
+                        <TouchableOpacity
+                          key={j}
+                          style={[styles.juzCell, j === currentJuz && styles.juzCellActive]}
+                          onPress={() => jumpToPage(getJuzStartPage(j))}
+                        >
+                          <Text style={[styles.juzCellText, j === currentJuz && styles.juzCellTextActive]}>{j}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
+
+                  {jumpTab === 'page' && (
+                    <View>
+                      <Text style={styles.modalLabel}>{t.goToPage} (1–{TOTAL_PAGES})</Text>
+                      <TextInput
+                        style={styles.modalInput}
+                        placeholder={t.page}
+                        placeholderTextColor="rgba(255,255,255,0.3)"
+                        value={pageInput}
+                        onChangeText={setPageInput}
+                        keyboardType="number-pad"
+                        autoFocus
+                        onSubmitEditing={() => pageInput.trim() && jumpToPage(Number(pageInput.trim()))}
+                      />
+                      <TouchableOpacity
+                        style={styles.modalSave}
+                        onPress={() => pageInput.trim() && jumpToPage(Number(pageInput.trim()))}
+                      >
+                        <Text style={styles.modalSaveText}>{t.go}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </Pressable>
+              </KeyboardAvoidingView>
+            </Pressable>
+          </DirectionRoot>
         </Modal>
       </View>
     </GlassBackground>
@@ -402,6 +410,7 @@ export default function MushafReaderScreen({ route }: any) {
 }
 
 const styles = StyleSheet.create({
+  pager: { flex: 1, direction: 'ltr' },
   container: { flex: 1 },
   topBar: {
     flexDirection: 'row',

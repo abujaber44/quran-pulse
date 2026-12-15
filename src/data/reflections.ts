@@ -3,6 +3,9 @@ export type OnThisDateReflection = {
   text: string;
   source: string;
   arabicText?: string;
+  /** Set for fetched verses, so the surah name can follow the app language. */
+  surahId?: number;
+  ayah?: number;
 };
 
 export const ON_THIS_DATE_REFLECTIONS: OnThisDateReflection[] = [

@@ -18,6 +18,13 @@ export const UI_COLORS = {
   warning: '#e0b900',
   friday: 'rgba(31,157,85,0.15)',
   white: '#ffffff',
+  // Navigation and rows: the header matches the top of the screen gradient
+  header: '#123b36',
+  tabBar: '#0f2f33',
+  tabActive: '#6fd3a0',
+  tabInactive: 'rgba(255,255,255,0.55)',
+  card: 'rgba(255,255,255,0.07)',
+  divider: 'rgba(255,255,255,0.10)',
 } as const;
 
 export const UI_RADII = {

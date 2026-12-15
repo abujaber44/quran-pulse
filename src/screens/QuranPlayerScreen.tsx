@@ -19,7 +19,6 @@ import { getSurahAudioUrl } from '../services/quranApi';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 import { UI_GLASS } from '../theme/ui';
 import GlassBackground from '../components/GlassBackground';
-import ScreenIntroTile from '../components/ScreenIntroTile';
 import { normalizeArabicForSearch } from '../utils/arabicSearch';
 import CompactPlayerCard from '../components/CompactPlayerCard';
 import { useLanguage } from '../i18n';
@@ -31,6 +30,7 @@ import {
   deleteSurahAudio,
 } from '../services/audioDownloadService';
 import { logAudioEvent } from '../services/audioDebugService';
+import DirectionRoot from '../components/DirectionRoot';
 
 interface Surah {
   id: number;
@@ -72,7 +72,7 @@ export default function QuranPlayerScreen() {
   const flatListRef = useRef<FlatList>(null);
   const { settings } = useSettings();
   const { showAlert } = useThemedAlert();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const isDark = settings.isDarkMode;
   const arabicNameFontSize = Math.max(18, settings.arabicFontSize - 10);
   const arabicFontFamily = resolveArabicFontFamily(settings.arabicFontFamily);
@@ -192,11 +192,11 @@ export default function QuranPlayerScreen() {
   useEffect(() => {
     if (selectedSurah) {
       showOnLockScreen({
-        title: `${selectedSurah.id}. ${selectedSurah.name_simple}`,
+        title: `${selectedSurah.id}. ${lang === 'ar' ? selectedSurah.name_arabic : selectedSurah.name_simple}`,
         artist: selectedReciter.name,
       });
     }
-  }, [selectedSurah, selectedReciter.name, showOnLockScreen, status?.isLoaded]);
+  }, [selectedSurah, selectedReciter.name, showOnLockScreen, status?.isLoaded, lang]);
 
   const selectSurah = (surah: Surah) => {
     if (surah.id !== surahId) {
@@ -273,7 +273,7 @@ export default function QuranPlayerScreen() {
     if (downloadingId !== null) return;
 
     if (downloadedIds.has(item.id)) {
-      Alert.alert(t.removeDownload, `${item.id}. ${item.name_simple}`, [
+      Alert.alert(t.removeDownload, `${item.id}. ${lang === 'ar' ? item.name_arabic : item.name_simple}`, [
         { text: t.cancel, style: 'cancel' },
         {
           text: t.remove,
@@ -309,7 +309,7 @@ export default function QuranPlayerScreen() {
     >
       <Text style={styles.surahNumber}>{item.id}</Text>
       <View style={styles.surahNameWrap}>
-        <Text style={styles.surahEnglish}>{item.name_simple}</Text>
+        {lang !== 'ar' && <Text style={styles.surahEnglish}>{item.name_simple}</Text>}
         <Text
           style={[
             styles.surahArabic,
@@ -343,12 +343,6 @@ export default function QuranPlayerScreen() {
   return (
     <GlassBackground isDark={isDark}>
     <View style={styles.container}>
-      <ScreenIntroTile
-        title={t.quranPlayerTitle}
-        description={t.quranPlayerDesc}
-        isDark={isDark}
-        style={styles.introTile}
-      />
 
       <TouchableOpacity
         style={styles.reciterSelector}
@@ -388,7 +382,7 @@ export default function QuranPlayerScreen() {
           isDark={isDark}
           badgeLabel={String(selectedSurah.id)}
           title={t.nowPlaying}
-          subtitle={selectedSurah.name_simple}
+          subtitle={lang === 'ar' ? selectedSurah.name_arabic : selectedSurah.name_simple}
           currentMs={(status?.currentTime || 0) * 1000}
           durationMs={(status?.duration || 0) * 1000}
           isPlaying={!!status?.playing}
@@ -419,19 +413,21 @@ export default function QuranPlayerScreen() {
 
       {/* Reciter Modal */}
       <Modal visible={reciterModalVisible} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.reciterModal}>
-            <Text style={styles.modalTitle}>{t.selectReciter}</Text>
-            <FlatList
-              data={RECITERS}
-              renderItem={renderReciter}
-              keyExtractor={(item) => item.id}
-            />
-            <TouchableOpacity onPress={() => setReciterModalVisible(false)}>
-              <Text style={styles.modalClose}>{t.close}</Text>
-            </TouchableOpacity>
+        <DirectionRoot>
+          <View style={styles.modalOverlay}>
+            <View style={styles.reciterModal}>
+              <Text style={styles.modalTitle}>{t.selectReciter}</Text>
+              <FlatList
+                data={RECITERS}
+                renderItem={renderReciter}
+                keyExtractor={(item) => item.id}
+              />
+              <TouchableOpacity onPress={() => setReciterModalVisible(false)}>
+                <Text style={styles.modalClose}>{t.close}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
+        </DirectionRoot>
       </Modal>
     </View>
     </GlassBackground>
@@ -522,5 +518,4 @@ const styles = StyleSheet.create({
   reciterModalText: { fontSize: 16, color: UI_COLORS.text },
   modalClose: { textAlign: 'center', padding: 14, color: UI_COLORS.danger, fontWeight: 'bold' },
   darkText: { color: UI_COLORS.white },
-  introTile: { marginBottom: 12 },
 });

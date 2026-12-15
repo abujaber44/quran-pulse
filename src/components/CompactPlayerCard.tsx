@@ -3,10 +3,11 @@ import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import Slider from '@react-native-community/slider';
 import { useLanguage } from '../i18n';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
+import { ltr } from '../utils/ltr';
 
 type CompactPlayerCardProps = {
   isDark: boolean;
-  badgeLabel: string;
+  badgeLabel: React.ReactNode;
   title: string;
   subtitle?: string;
   currentMs: number;
@@ -75,7 +76,7 @@ export default function CompactPlayerCard({
               thumbTintColor={UI_COLORS.primary}
             />
             <Text style={[styles.timeTextMini, isDark && styles.darkMutedText]}>
-              {formatTime(currentMs)} / {formatTime(durationMs)}
+              {ltr(`${formatTime(currentMs)} / ${formatTime(durationMs)}`)}
             </Text>
           </View>
         </View>
@@ -145,7 +146,7 @@ export default function CompactPlayerCard({
             </TouchableOpacity>
           </View>
           <Text style={[styles.timeText, isDark && styles.darkMutedText]}>
-            {formatTime(currentMs)} / {formatTime(durationMs)}
+            {ltr(`${formatTime(currentMs)} / ${formatTime(durationMs)}`)}
           </Text>
         </View>
       </View>
@@ -192,7 +193,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    marginRight: 8,
+    marginEnd: 8,
   },
   badge: {
     minWidth: 34,
@@ -211,7 +212,7 @@ const styles = StyleSheet.create({
     color: UI_COLORS.accent,
   },
   titleWrap: {
-    marginLeft: 8,
+    marginStart: 8,
     flex: 1,
   },
   title: {
@@ -248,6 +249,7 @@ const styles = StyleSheet.create({
     color: '#94c4e7',
   },
   slider: {
+    direction: 'ltr',
     width: '100%',
     height: 20,
     marginTop: 1,
@@ -258,6 +260,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   controls: {
+    direction: 'ltr', // media buttons are not mirrored in right-to-left
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -310,6 +313,7 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
   },
   miniRow: {
+    direction: 'ltr',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -323,6 +327,7 @@ const styles = StyleSheet.create({
     backgroundColor: UI_COLORS.primary,
   },
   miniSlider: {
+    direction: 'ltr',
     flex: 1,
     height: 26,
   },

@@ -3,12 +3,17 @@ import { View, Text, StyleSheet, TouchableOpacity, Animated, ScrollView, Platfor
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp as StackNavigationProp } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UI_COLORS, UI_RADII, UI_SHADOWS, UI_GRADIENTS } from '../theme/ui';
 import { useLanguage } from '../i18n';
+import useSurahName from '../hooks/useSurahName';
 import {
   getReadingProgress,
   getReadingStreak,
   getCompletedSurahCount,
+  getLastRead,
+  type LastReadPosition,
   type ReadingProgress,
   type ReadingStreak,
 } from '../services/readingProgressService';
@@ -35,32 +40,22 @@ import { getHijriToday, getHijriMonthName } from '../services/islamicEventsServi
 import NextPrayerHero from '../components/NextPrayerHero';
 import MemorizationQuizModal from '../components/MemorizationQuizModal';
 import type { BookmarkForQuiz } from '../services/aiService';
+import Chevron from '../components/Chevron';
+import DirectionRoot from '../components/DirectionRoot';
+import { toLocalDateKey } from '../services/prayerTimesService';
 
 type RootStackParamList = {
-  MemorizeUnderstand: undefined;
+  QuranTab: undefined;
   Athkar: { period?: 'morning' | 'evening'; nonce?: number } | undefined;
   Bookmarks: { initialTag?: 'memorize' | 'read'; nonce?: number } | undefined;
-  PrayerTimes: undefined;
-  QuranMiracles: undefined;
-  QuranPlayer: undefined;
-  Calendar: undefined;
-  Settings: undefined;
+  PrayerTab: undefined;
 };
 
-const ICONS: Record<string, string> = {
-  MemorizeUnderstand: '📖',
-  QuranPlayer: '🎧',
-  PrayerTimes: '🕌',
-  Calendar: '📅',
-  Athkar: '📿',
-  QuranMiracles: '✨',
-  Bookmarks: '🔖',
-  Settings: '⚙️',
-  Stats: '📊',
-};
+type RowIcon = React.ComponentProps<typeof Ionicons>['name'];
 
 type SmartChip = {
   key: string;
+  icon: RowIcon;
   label: string;
   onPress: () => void;
 };
@@ -68,6 +63,7 @@ type SmartChip = {
 export default function LandingScreen() {
   const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
   const { t, lang } = useLanguage();
+  const surahName = useSurahName();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
   const [progress, setProgress] = useState<ReadingProgress | null>(null);
@@ -75,6 +71,8 @@ export default function LandingScreen() {
   const [surahs, setSurahs] = useState<any[]>([]);
   const [dailyAyah, setDailyAyah] = useState<DailyAyah | null>(null);
   const [loadingDailyAyah, setLoadingDailyAyah] = useState(false);
+  const [lastRead, setLastRead] = useState<LastReadPosition | null>(null);
+  const insets = useSafeAreaInsets();
   const [khatmah, setKhatmah] = useState<KhatmahPlan | null>(null);
   const [showKhatmahModal, setShowKhatmahModal] = useState(false);
   const [customDaysInput, setCustomDaysInput] = useState('');
@@ -138,6 +136,7 @@ export default function LandingScreen() {
         setStreak(s);
       });
       getKhatmah().then(setKhatmah);
+      getLastRead().then(setLastRead).catch(() => {});
       getRamadanStatus().then(setRamadan).catch(() => {});
       Promise.all([getBookmarks(), getReviewSchedule()]).then(([bookmarks, schedule]) => {
         const memorizeList = bookmarks.filter((b) => b.tag === 'memorize');
@@ -192,7 +191,7 @@ export default function LandingScreen() {
         ...(initialAyah ? { initialAyah, scrollNonce: Date.now() } : {}),
       });
     } else {
-      navigation.navigate('MemorizeUnderstand');
+      navigation.navigate('QuranTab');
     }
   }, [navigation, surahs]);
 
@@ -206,40 +205,53 @@ export default function LandingScreen() {
       const suhoor = ramadan.fajr ? countdownTo(ramadan.fajr) : null;
       const iftar = ramadan.maghrib ? countdownTo(ramadan.maghrib) : null;
       const label = suhoor
-        ? `🌙 ${t.suhoorEndsIn} ${suhoor}`
+        ? `${t.suhoorEndsIn} ${suhoor}`
         : iftar
-          ? `🌙 ${t.iftarIn} ${iftar}`
-          : `🌙 ${t.ramadanMubarak}`;
+          ? `${t.iftarIn} ${iftar}`
+          : t.ramadanMubarak;
       chips.push({
         key: 'ramadan',
+        icon: 'moon-outline',
         label,
-        onPress: () => navigation.navigate('PrayerTimes'),
+        onPress: () => navigation.navigate('PrayerTab'),
+      });
+    }
+    if (lastRead) {
+      chips.push({
+        key: 'continue',
+        icon: 'book-outline',
+        label: `${t.continueReading} · ${surahName(lastRead.surahId, lastRead.surahName)} ${lastRead.ayahNum}`,
+        onPress: () => openSurahById(lastRead.surahId, lastRead.ayahNum),
       });
     }
     if (nowDate.getDay() === 5) {
       chips.push({
         key: 'kahf',
-        label: `📖 ${t.fridayKahfChip}`,
+        icon: 'sparkles-outline',
+        label: t.fridayKahfChip,
         onPress: () => openSurahById(18),
       });
     }
     if (dueReviewCount > 0) {
       chips.push({
         key: 'review',
-        label: `🧠 ${dueReviewCount} ${t.dueForReview}`,
+        icon: 'refresh-outline',
+        label: `${dueReviewCount} ${t.dueForReview}`,
         onPress: () => navigation.navigate('Bookmarks', { initialTag: 'memorize', nonce: Date.now() }),
       });
     }
     // Always present: the quiz works with or without bookmarks (surah/juz scope)
     chips.push({
       key: 'quiz',
-      label: `✏️ ${t.quizMeChip}`,
+        icon: 'help-circle-outline',
+      label: t.quizMeChip,
       onPress: () => setQuizVisible(true),
     });
     if (khatmahStatus && !khatmahStatus.completed && khatmahStatus.leftToday > 0) {
       chips.push({
         key: 'khatmah-today',
-        label: `📿 ${khatmahStatus.leftToday} ${t.pagesLeftToday}`,
+        icon: 'bookmarks-outline',
+        label: `${khatmahStatus.leftToday} ${t.pagesLeftToday}`,
         onPress: () => (navigation as any).navigate('MushafReader', { juzNumber: 1, initialPage: khatmahNextPage }),
       });
     }
@@ -249,11 +261,12 @@ export default function LandingScreen() {
     const athkarPeriod: 'morning' | 'evening' = hour >= 4 && hour < 15 ? 'morning' : 'evening';
     chips.push({
       key: 'athkar',
-      label: athkarPeriod === 'morning' ? `🌅 ${t.morningAthkar}` : `🌇 ${t.eveningAthkar}`,
+      icon: athkarPeriod === 'morning' ? 'sunny-outline' : 'moon-outline',
+      label: athkarPeriod === 'morning' ? t.morningAthkar : t.eveningAthkar,
       onPress: () => navigation.navigate('Athkar', { period: athkarPeriod, nonce: Date.now() }),
     });
 
-    return chips.slice(0, 4);
+    return chips;
   })();
 
   useEffect(() => {
@@ -292,7 +305,7 @@ export default function LandingScreen() {
   useEffect(() => {
     const loadDailyAyah = async () => {
       const cacheKey = '@quran_pulse_daily_ayah';
-      const today = new Date().toISOString().split('T')[0];
+      const today = toLocalDateKey(new Date());
 
       const cached = await AsyncStorage.getItem(cacheKey);
       if (cached) {
@@ -340,26 +353,16 @@ export default function LandingScreen() {
     <LinearGradient colors={UI_GRADIENTS.heroLight} style={styles.container}>
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 12 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <Animated.View style={[styles.hero, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
-          <Text style={styles.title}>{t.appName}</Text>
-          {hijriLine ? <Text style={styles.hijriLine}>{hijriLine}</Text> : (
-            <Text style={styles.subtitle}>{t.appTagline}</Text>
-          )}
+          <Text style={styles.hijriLine}>{hijriLine ?? t.appTagline}</Text>
+          <Text style={styles.title}>{t.tabToday}</Text>
         </Animated.View>
 
-        <NextPrayerHero onPress={() => navigation.navigate('PrayerTimes')} />
-
-        <View style={styles.chipsRow}>
-          {smartChips.map((chip) => (
-            <TouchableOpacity key={chip.key} style={styles.chip} activeOpacity={0.8} onPress={chip.onPress}>
-              <Text style={styles.chipText} numberOfLines={1}>{chip.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <NextPrayerHero onPress={() => navigation.navigate('PrayerTab')} />
 
         {(dailyAyah || loadingDailyAyah) && (
           <View style={styles.dailyAyahCard}>
@@ -370,7 +373,7 @@ export default function LandingScreen() {
                   opacity: shimmerAnim.interpolate({ inputRange: [0, 1], outputRange: [0.3, 0.8] }),
                   transform: [{ scale: shimmerAnim.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1.05] }) }],
                 }]}>
-                  <Text style={styles.dailyAyahLoadingIcon}>✦</Text>
+                  <Text style={styles.dailyAyahLoadingIcon}><Ionicons name="sparkles" size={24} /></Text>
                 </Animated.View>
                 <Animated.Text style={[styles.dailyAyahLoadingText, { opacity: phraseFade }]}>
                   {loadingPhrases[loadingPhraseIndex]}
@@ -393,13 +396,13 @@ export default function LandingScreen() {
                       onPress={() => openSurahById(dailyAyah.surahId, dailyAyah.ayahNumber)}
                       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                     >
-                      <Text style={styles.dailyAyahRef}>{dailyAyah.surahName} — {dailyAyah.verseKey} ›</Text>
+                      <Text style={styles.dailyAyahRef}>{surahName(dailyAyah.surahId, dailyAyah.surahName)} — {dailyAyah.verseKey}</Text>
                     </TouchableOpacity>
                     <Text style={styles.dailyAyahBadge}>{t.selectedForYou}</Text>
                   </View>
                   {dailyAyahExpanded && (
                     <>
-                      <Text style={styles.dailyAyahReason}>✦ {dailyAyah.reason}</Text>
+                      <Text style={styles.dailyAyahReason}><Ionicons name="sparkles" size={12} /> {dailyAyah.reason}</Text>
                       <ReportAiButton feature="daily-ayah" content={`${dailyAyah.verseKey}: ${dailyAyah.reason}`} light />
                     </>
                   )}
@@ -418,6 +421,22 @@ export default function LandingScreen() {
           </View>
         )}
 
+        <View style={styles.rows}>
+          {smartChips.map((chip, index) => (
+            <TouchableOpacity
+              key={chip.key}
+              style={[styles.row, index > 0 && styles.rowDivider]}
+              activeOpacity={0.7}
+              onPress={chip.onPress}
+              accessibilityRole="button"
+            >
+              <Ionicons name={chip.icon} size={20} color={UI_COLORS.tabActive} />
+              <Text style={styles.rowText} numberOfLines={1}>{chip.label}</Text>
+              <Chevron size={16} color={UI_COLORS.textLight} />
+            </TouchableOpacity>
+          ))}
+        </View>
+
         {progress && streak ? (
           <View style={styles.journeyCard}>
             <TouchableOpacity
@@ -426,15 +445,15 @@ export default function LandingScreen() {
               onPress={() => (navigation as any).navigate('Stats')}
             >
               <View style={styles.journeyStat}>
-                <Text style={styles.journeyStatValue}>🔥 {streak.currentStreak}</Text>
+                <Text style={styles.journeyStatValue}>{streak.currentStreak}</Text>
                 <Text style={styles.journeyStatLabel}>{t.dayStreak}</Text>
               </View>
               <View style={styles.journeyStat}>
-                <Text style={styles.journeyStatValue}>📖 {progress.totalAyahsRead}</Text>
+                <Text style={styles.journeyStatValue}>{progress.totalAyahsRead}</Text>
                 <Text style={styles.journeyStatLabel}>{t.ayahsRead}</Text>
               </View>
               <View style={styles.journeyStat}>
-                <Text style={styles.journeyStatValue}>✅ {getCompletedSurahCount(progress)}</Text>
+                <Text style={styles.journeyStatValue}>{getCompletedSurahCount(progress)}</Text>
                 <Text style={styles.journeyStatLabel}>{t.surahsCompleted}</Text>
               </View>
             </TouchableOpacity>
@@ -445,7 +464,7 @@ export default function LandingScreen() {
                 onPress={() => (navigation as any).navigate('MushafReader', { juzNumber: 1, initialPage: khatmahNextPage })}
                 onLongPress={handleEndKhatmah}
               >
-                <Text style={styles.khatmahPillTitle}>📿 {khatmahStatus.percent}%</Text>
+                <Text style={styles.khatmahPillTitle}>{khatmahStatus.percent}%</Text>
                 <View style={styles.khatmahPillTrack}>
                   <View style={[styles.khatmahPillFill, { width: `${khatmahStatus.percent}%` }]} />
                 </View>
@@ -457,48 +476,13 @@ export default function LandingScreen() {
                 activeOpacity={0.85}
                 onPress={() => setShowKhatmahModal(true)}
               >
-                <Text style={styles.khatmahPillTitle}>📿</Text>
+                <Ionicons name="add-circle-outline" size={20} color="#f5c778" />
                 <Text style={styles.khatmahPillLabel}>{t.startKhatmah}</Text>
               </TouchableOpacity>
             )}
           </View>
         ) : null}
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>{t.coreFeatures}</Text>
-          <Text style={styles.sectionSubtitle}>{t.dailyJourney}</Text>
-        </View>
-
-        <View style={styles.featureGrid}>
-          {([
-            { route: 'MemorizeUnderstand' as const, title: t.memorizeUnderstand },
-            { route: 'QuranPlayer' as const, title: t.listenToQuran },
-            { route: 'PrayerTimes' as const, title: t.prayerTimes },
-            { route: 'Calendar' as const, title: t.islamicCalendar },
-            { route: 'Athkar' as const, title: t.athkar },
-            { route: 'QuranMiracles' as const, title: t.quranMiracles },
-          ]).map((item) => (
-            <TouchableOpacity key={item.route} style={styles.featureTile} onPress={() => navigation.navigate(item.route)} activeOpacity={0.8}>
-              <Text style={styles.featureIcon}>{ICONS[item.route]}</Text>
-              <Text style={styles.featureTitle}>{item.title}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <View style={styles.utilityRow}>
-          <TouchableOpacity style={styles.utilityButton} onPress={() => navigation.navigate('Bookmarks')} activeOpacity={0.8}>
-            <Text style={styles.utilityIcon}>{ICONS.Bookmarks}</Text>
-            <Text style={styles.utilityButtonTitle}>{t.myBookmarks}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.utilityButton} onPress={() => (navigation as any).navigate('Stats')} activeOpacity={0.8}>
-            <Text style={styles.utilityIcon}>{ICONS.Stats}</Text>
-            <Text style={styles.utilityButtonTitle}>{t.myStats}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.utilityButton} onPress={() => navigation.navigate('Settings')} activeOpacity={0.8}>
-            <Text style={styles.utilityIcon}>{ICONS.Settings}</Text>
-            <Text style={styles.utilityButtonTitle}>{t.settings}</Text>
-          </TouchableOpacity>
-        </View>
       </ScrollView>
 
       <MemorizationQuizModal
@@ -513,36 +497,38 @@ export default function LandingScreen() {
         animationType="fade"
         onRequestClose={() => setShowKhatmahModal(false)}
       >
-        <Pressable style={styles.khatmahModalBackdrop} onPress={() => setShowKhatmahModal(false)}>
-          <Pressable style={styles.khatmahModalCard} onPress={() => undefined}>
-            <Text style={styles.khatmahModalTitle}>📿 {t.startKhatmah}</Text>
-            <Text style={styles.khatmahModalSubtitle}>{t.khatmahChooseDays}</Text>
-            <View style={styles.khatmahDayOptions}>
-              {[30, 60, 90].map((d) => (
-                <TouchableOpacity key={d} style={styles.khatmahDayOption} onPress={() => handleStartKhatmah(d)}>
-                  <Text style={styles.khatmahDayOptionNum}>{d}</Text>
-                  <Text style={styles.khatmahDayOptionLabel}>{t.days}</Text>
+        <DirectionRoot>
+          <Pressable style={styles.khatmahModalBackdrop} onPress={() => setShowKhatmahModal(false)}>
+            <Pressable style={styles.khatmahModalCard} onPress={() => undefined}>
+              <Text style={styles.khatmahModalTitle}>{t.startKhatmah}</Text>
+              <Text style={styles.khatmahModalSubtitle}>{t.khatmahChooseDays}</Text>
+              <View style={styles.khatmahDayOptions}>
+                {[30, 60, 90].map((d) => (
+                  <TouchableOpacity key={d} style={styles.khatmahDayOption} onPress={() => handleStartKhatmah(d)}>
+                    <Text style={styles.khatmahDayOptionNum}>{d}</Text>
+                    <Text style={styles.khatmahDayOptionLabel}>{t.days}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <View style={styles.khatmahCustomRow}>
+                <TextInput
+                  style={styles.khatmahCustomInput}
+                  placeholder={t.enterDays}
+                  placeholderTextColor="rgba(255,255,255,0.3)"
+                  value={customDaysInput}
+                  onChangeText={setCustomDaysInput}
+                  keyboardType="number-pad"
+                />
+                <TouchableOpacity
+                  style={styles.khatmahCustomGo}
+                  onPress={() => handleStartKhatmah(Number(customDaysInput.trim()))}
+                >
+                  <Text style={styles.khatmahCustomGoText}>{t.go}</Text>
                 </TouchableOpacity>
-              ))}
-            </View>
-            <View style={styles.khatmahCustomRow}>
-              <TextInput
-                style={styles.khatmahCustomInput}
-                placeholder={t.enterDays}
-                placeholderTextColor="rgba(255,255,255,0.3)"
-                value={customDaysInput}
-                onChangeText={setCustomDaysInput}
-                keyboardType="number-pad"
-              />
-              <TouchableOpacity
-                style={styles.khatmahCustomGo}
-                onPress={() => handleStartKhatmah(Number(customDaysInput.trim()))}
-              >
-                <Text style={styles.khatmahCustomGoText}>{t.go}</Text>
-              </TouchableOpacity>
-            </View>
+              </View>
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </DirectionRoot>
       </Modal>
     </LinearGradient>
   );
@@ -553,52 +539,42 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 22,
-    paddingTop: 60,
-    paddingBottom: 44,
+    paddingHorizontal: 16,
+    paddingBottom: 24,
   },
   hero: {
-    alignItems: 'center',
     marginBottom: 14,
   },
   title: {
-    fontSize: 38,
-    fontWeight: 'bold',
+    fontSize: 32,
+    fontWeight: '700',
     color: UI_COLORS.white,
-    fontFamily: 'AmiriQuran',
-    letterSpacing: 0.5,
   },
-  subtitle: {
-    fontSize: 14,
-    color: 'rgba(214,228,238,0.9)',
-    letterSpacing: 1,
-    marginTop: 2,
+  rows: {
+    backgroundColor: UI_COLORS.card,
+    borderRadius: UI_RADII.sm,
+    paddingHorizontal: 14,
+    marginBottom: 14,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 50,
+  },
+  rowDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: UI_COLORS.divider,
+  },
+  rowText: {
+    flex: 1,
+    fontSize: 15,
+    color: UI_COLORS.white,
   },
   hijriLine: {
     fontSize: 13,
     color: 'rgba(214,228,238,0.75)',
     marginTop: 2,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 8,
-    marginBottom: 14,
-  },
-  chip: {
-    maxWidth: '100%',
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-    borderRadius: 20,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-  },
-  chipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: 'rgba(234,242,248,0.95)',
   },
   journeyCard: {
     flexDirection: 'row',
@@ -663,22 +639,6 @@ const styles = StyleSheet.create({
     color: 'rgba(240,228,205,0.8)',
     marginTop: 4,
     textAlign: 'center',
-  },
-  introCard: {
-    width: '100%',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderColor: 'rgba(255,255,255,0.15)',
-    borderWidth: 1,
-    borderRadius: UI_RADII.xl,
-    paddingVertical: 18,
-    paddingHorizontal: 20,
-    marginBottom: 24,
-  },
-  description: {
-    fontSize: 15,
-    color: 'rgba(234,242,248,0.9)',
-    textAlign: 'center',
-    lineHeight: 24,
   },
   khatmahModalBackdrop: {
     flex: 1,
@@ -851,30 +811,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: 'rgba(215,239,225,0.75)',
   },
-  sectionHeader: {
-    marginBottom: 14,
-    alignItems: 'center',
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: UI_COLORS.white,
-    letterSpacing: 0.3,
-    textAlign: 'center',
-  },
-  sectionSubtitle: {
-    marginTop: 3,
-    fontSize: 13,
-    color: 'rgba(198,211,222,0.8)',
-    textAlign: 'center',
-  },
-  featureGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    marginBottom: 18,
-    gap: 10,
-  },
   featureTile: {
     width: '48%',
     backgroundColor: 'rgba(255,255,255,0.08)',
@@ -887,40 +823,5 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'android'
       ? { elevation: 0 }
       : UI_SHADOWS.input),
-  },
-  featureIcon: {
-    fontSize: 26,
-    marginBottom: 8,
-  },
-  featureTitle: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: UI_COLORS.white,
-    textAlign: 'center',
-  },
-  utilityRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  utilityButton: {
-    flex: 1,
-    backgroundColor: 'rgba(215,239,225,0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(215,239,225,0.2)',
-    borderRadius: UI_RADII.lg,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
-    alignItems: 'center',
-    gap: 6,
-  },
-  utilityIcon: {
-    fontSize: 20,
-  },
-  utilityButtonTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: UI_COLORS.white,
-    textAlign: 'center',
   },
 });

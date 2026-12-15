@@ -21,6 +21,8 @@ export async function setupCountdownChannel(): Promise<void> {
 interface PrayerTime {
   name: string;
   time: string;
+  /** The exact moment, when known. */
+  at?: number;
   enabled: boolean;
 }
 
@@ -54,8 +56,8 @@ export async function schedulePrePrayerReminders(prayers: PrayerTime[]): Promise
     const parsed = parsePrayerTime(prayer.time);
     if (!parsed) continue;
 
-    const prayerDate = new Date(today);
-    prayerDate.setHours(parsed.hour, parsed.minute, 0, 0);
+    const prayerDate = prayer.at !== undefined ? new Date(prayer.at) : new Date(today);
+    if (prayer.at === undefined) prayerDate.setHours(parsed.hour, parsed.minute, 0, 0);
 
     const reminderDate = new Date(prayerDate.getTime() - COUNTDOWN_MINUTES * 60 * 1000);
 

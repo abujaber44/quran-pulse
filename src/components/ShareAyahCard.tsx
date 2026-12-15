@@ -157,7 +157,7 @@ export default function ShareAyahCard({
           dialogTitle: `${surahName} ${verseKey}`,
         });
       } else {
-        Alert.alert(t.error, 'Sharing is not available on this device');
+        Alert.alert(t.error, t.sharingUnavailable);
       }
     } catch (error) {
       console.error('Share failed:', error);

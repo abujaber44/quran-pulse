@@ -25,10 +25,10 @@ import { scheduleLiveCountdowns } from './liveCountdownService';
 import { schedulePrePrayerReminders } from './prayerCountdownService';
 import {
   PRAYER_NAMES,
-  dateKeyToLocalDate,
   fetchPrayerScheduleWindow,
   getCalculationMethod,
-  parsePrayerTime,
+  prayerInstant,
+  dateKeyToLocalDate,
   saveAthanDebugTrace,
   type AthanDebugTrace,
   type PrayerName,
@@ -202,10 +202,8 @@ async function replaceAthanNotifications(
 
       for (const day of days) {
         if (isStale()) return;
-        const parsed = parsePrayerTime(day.timings[prayer.name as PrayerName]);
-        if (!parsed) continue;
-        const date = dateKeyToLocalDate(day.dateKey, parsed.hour, parsed.minute);
-        if (date <= now) continue;
+        const date = prayerInstant(day, prayer.name as PrayerName);
+        if (!date || date <= now) continue;
 
         upcoming.push({ name: prayer.name, date });
         trace.attempted += 1;
@@ -242,9 +240,8 @@ async function replaceAthanNotifications(
     // Never let the countdown get in the way of the athan
     await scheduleLiveCountdowns(upcoming).catch((error) => console.warn('Failed to schedule countdowns:', error));
 
-    const reminderDate = new Date(now);
-    reminderDate.setDate(reminderDate.getDate() + Math.max(days.length - 1, 0));
-    reminderDate.setHours(9, 0, 0, 0);
+    // 9am on the last scheduled day, to ask for the app to be opened again
+    const reminderDate = dateKeyToLocalDate(days[days.length - 1].dateKey, 9, 0);
     if (reminderDate <= now) reminderDate.setDate(reminderDate.getDate() + 1);
 
     await Notifications.scheduleNotificationAsync({

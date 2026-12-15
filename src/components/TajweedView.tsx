@@ -168,6 +168,7 @@ const styles = StyleSheet.create({
     color: UI_COLORS.text,
     writingDirection: 'rtl',
     textAlign: 'right',
+    direction: 'ltr', // keeps this side fixed when the app is right-to-left
   },
   legendGrid: {
     flexDirection: 'row',

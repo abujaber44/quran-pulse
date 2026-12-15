@@ -1,4 +1,4 @@
-import { CommonActions } from '@react-navigation/native';
+import { CommonActions, StackActions } from '@react-navigation/native';
 import type * as Notifications from 'expo-notifications';
 import { navigationRef, navigateWhenReady } from '../navigation/navigationRef';
 import { fetchSurahs } from './quranApi';
@@ -8,8 +8,8 @@ import { playFullAthan } from './fullAthanService';
 
 // Routes a tapped notification to the screen it is about, based on the
 // `data` payload attached at each scheduling site:
-//   athan / pre-prayer / athan-refresh-reminder → PrayerTimes
-//   daily-reminder / streak                     → MemorizeUnderstand (Learn)
+//   athan / pre-prayer / athan-refresh-reminder → Prayer tab
+//   daily-reminder / streak                     → Quran tab
 //   friday-kahf                                 → Surah Al-Kahf (18)
 
 const KAHF_SURAH_ID = 18;
@@ -24,6 +24,13 @@ function navigate(name: string, params?: Record<string, unknown>): void {
   });
 }
 
+/** Closes anything open on top of the tabs and shows one of them. */
+function openTab(screen: 'QuranTab' | 'PrayerTab'): void {
+  navigateWhenReady(() => {
+    navigationRef.dispatch(StackActions.popTo('Landing', { screen }));
+  });
+}
+
 async function openKahf(): Promise<void> {
   try {
     const surahs = (await fetchSurahs()) as Surah[];
@@ -35,7 +42,7 @@ async function openKahf(): Promise<void> {
   } catch {
     // Offline with an empty cache — fall through to the Learn screen
   }
-  navigate('MemorizeUnderstand');
+  openTab('QuranTab');
 }
 
 export function handleNotificationResponse(
@@ -67,10 +74,10 @@ export function handleNotificationResponse(
     return;
   }
   if (source === 'daily-reminder' || source === 'streak') {
-    navigate('MemorizeUnderstand');
+    openTab('QuranTab');
     return;
   }
   if (source === 'athan' || source === 'athan-test' || source === 'pre-prayer' || targetScreen === 'PrayerTimes') {
-    navigate('PrayerTimes');
+    openTab('PrayerTab');
   }
 }

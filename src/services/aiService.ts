@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { requireAiConsent } from './aiConsent';
 import { sanitizeQuizQuestions } from '../utils/aiVerseText';
+import { toLocalDateKey } from './prayerTimesService';
 
 const AI_API_BASE = process.env.EXPO_PUBLIC_AI_API_URL ?? 'http://localhost:3000';
 
@@ -102,6 +103,48 @@ export async function askAboutAyah(params: {
 
   const data = (await response.json()) as { answer: string };
   return data.answer;
+}
+
+export interface AskSource {
+  n: number;
+  id: string;
+  /** 'quran', 'Bukhari.Sahih', 'Muslim.Sahih' or 'Suyuti.TafsirJalalayn' */
+  source: string;
+  sura: number;
+  aya: number;
+  volume: number;
+  page: number;
+  text: string;
+  quote: string;
+}
+
+export interface AskResult {
+  status: 'answered' | 'not_found' | 'declined' | 'unverified';
+  answer: string;
+  sources: AskSource[];
+}
+
+export async function askWithSources(
+  question: string,
+  lang: string,
+  verseKey?: string,
+  signal?: AbortSignal,
+): Promise<AskResult> {
+  await requireAiConsent(lang);
+
+  const response = await fetch(`${AI_API_BASE}/api/ask`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question, lang, verseKey }),
+    signal,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error((errorData as { error?: string }).error ?? `Ask failed (${response.status})`);
+  }
+
+  return (await response.json()) as AskResult;
 }
 
 export async function searchVerses(
@@ -255,7 +298,7 @@ export async function fetchDailyPersonalizedAyah(
 ): Promise<DailyAyah | null> {
   // Runs on its own when Home opens, so it never interrupts with a dialog
   await requireAiConsent(lang, 'silent');
-  const today = new Date().toISOString().split('T')[0];
+  const today = toLocalDateKey(new Date());
 
   const response = await fetch(`${AI_API_BASE}/api/daily-ayah`, {
     method: 'POST',

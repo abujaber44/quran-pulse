@@ -16,7 +16,6 @@ import { TRANSLATION_OPTIONS, TAFSIR_OPTIONS } from '../services/quranApi';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 import { UI_GLASS } from '../theme/ui';
 import GlassBackground from '../components/GlassBackground';
-import ScreenIntroTile from '../components/ScreenIntroTile';
 import { useLanguage } from '../i18n';
 import { getReminderSettings, saveReminderSettings, type ReminderSettings } from '../services/dailyReminderService';
 import { getKahfReminderSettings, saveKahfReminderSettings, type KahfReminderSettings } from '../services/fridayKahfService';
@@ -36,6 +35,7 @@ import {
 } from '../services/liveCountdownService';
 import { refreshAthanSchedule } from '../services/athanScheduler';
 import { hasAiConsent, requestAiConsent, setAiConsent, subscribeAiConsent, PRIVACY_POLICY_URL } from '../services/aiConsent';
+import Chevron from '../components/Chevron';
 
 const FONT_MIN = 24;
 const FONT_MAX = 48;
@@ -203,45 +203,16 @@ export default function SettingsScreen({ navigation }: any) {
     <GlassBackground isDark={isDark}>
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        {/* Long-press the title to reach the hidden diagnostics screens */}
-        <TouchableOpacity
-          activeOpacity={1}
-          delayLongPress={1500}
-          onLongPress={() =>
-            showAlert({
-              title: 'Diagnostics',
-              message: 'Hidden developer tools',
-              variant: 'info',
-              buttons: [
-                {
-                  text: t.athanDiagnostics,
-                  onPress: () => navigation?.navigate?.('AthanDiagnostics'),
-                },
-                {
-                  text: 'Audio Diagnostics',
-                  onPress: () => navigation?.navigate?.('AudioDiagnostics'),
-                },
-                { text: t.cancel, role: 'cancel' },
-              ],
-            })
-          }
-        >
-        <ScreenIntroTile
-          title="Settings"
-          description="Adjust Arabic font style and size across Quran screens, and set the memorization pause between repeated ayahs."
-          style={styles.introTile}
-        />
-        </TouchableOpacity>
 
         {/* Arabic Font Family */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t.arabicFontStyle}</Text>
           <Text style={styles.helperText}>
-            Switch between bundled and system Arabic rendering. You can add more font files later.
+            {t.settingsFontStyleDesc}
           </Text>
           <View style={styles.stepperRow}>
             <TouchableOpacity style={styles.stepButton} onPress={() => adjustArabicFontFamily(-1)}>
-              <Text style={styles.stepButtonText}>‹</Text>
+              <Chevron back size={24} color={UI_COLORS.white} />
             </TouchableOpacity>
 
             <View style={styles.valuePill}>
@@ -249,12 +220,12 @@ export default function SettingsScreen({ navigation }: any) {
                 {(() => {
                   const opt = ARABIC_FONT_OPTIONS.find((option) => option.id === arabicFontFamily);
                   return lang === 'ar' ? opt?.labelAr : opt?.label;
-                })() || 'Arabic Font'}
+                })() || t.arabicFontLabel}
               </Text>
             </View>
 
             <TouchableOpacity style={styles.stepButton} onPress={() => adjustArabicFontFamily(1)}>
-              <Text style={styles.stepButtonText}>›</Text>
+              <Chevron size={24} color={UI_COLORS.white} />
             </TouchableOpacity>
           </View>
           <View style={styles.previewBox}>
@@ -275,10 +246,10 @@ export default function SettingsScreen({ navigation }: any) {
         {/* Arabic Font Size */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            Arabic Font Size
+            {t.arabicFontSizeTitle}
           </Text>
           <Text style={styles.helperText}>
-            Default is the smallest size. Increase only if you need larger text.
+            {t.arabicFontSizeDesc}
           </Text>
           <View style={styles.stepperRow}>
             <TouchableOpacity
@@ -326,7 +297,7 @@ export default function SettingsScreen({ navigation }: any) {
           <Text style={styles.helperText}>{t.translationSettingDesc}</Text>
           <View style={styles.stepperRow}>
             <TouchableOpacity style={styles.stepButton} onPress={() => adjustTranslation(-1)}>
-              <Text style={styles.stepButtonText}>‹</Text>
+              <Chevron back size={24} color={UI_COLORS.white} />
             </TouchableOpacity>
             <View style={styles.valuePill}>
               <Text style={styles.valueTextSmall}>
@@ -337,7 +308,7 @@ export default function SettingsScreen({ navigation }: any) {
               </Text>
             </View>
             <TouchableOpacity style={styles.stepButton} onPress={() => adjustTranslation(1)}>
-              <Text style={styles.stepButtonText}>›</Text>
+              <Chevron size={24} color={UI_COLORS.white} />
             </TouchableOpacity>
           </View>
         </View>
@@ -348,7 +319,7 @@ export default function SettingsScreen({ navigation }: any) {
           <Text style={styles.helperText}>{t.tafsirSettingDesc}</Text>
           <View style={styles.stepperRow}>
             <TouchableOpacity style={styles.stepButton} onPress={() => adjustTafsir(-1)}>
-              <Text style={styles.stepButtonText}>‹</Text>
+              <Chevron back size={24} color={UI_COLORS.white} />
             </TouchableOpacity>
             <View style={styles.valuePill}>
               <Text style={styles.valueTextSmall}>
@@ -359,7 +330,7 @@ export default function SettingsScreen({ navigation }: any) {
               </Text>
             </View>
             <TouchableOpacity style={styles.stepButton} onPress={() => adjustTafsir(1)}>
-              <Text style={styles.stepButtonText}>›</Text>
+              <Chevron size={24} color={UI_COLORS.white} />
             </TouchableOpacity>
           </View>
         </View>
@@ -367,7 +338,7 @@ export default function SettingsScreen({ navigation }: any) {
         {/* Memorization Pause */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            Memorization Pause (seconds)
+            {t.memorizePauseTitle}
           </Text>
           <View style={styles.stepperRow}>
             <TouchableOpacity
@@ -391,7 +362,7 @@ export default function SettingsScreen({ navigation }: any) {
             </TouchableOpacity>
           </View>
           <Text style={styles.helperText}>
-            Range: {PAUSE_MIN}-{PAUSE_MAX} seconds
+            {t.memorizePauseRange.replace('{min}', String(PAUSE_MIN)).replace('{max}', String(PAUSE_MAX))}
           </Text>
         </View>
 
@@ -559,11 +530,35 @@ export default function SettingsScreen({ navigation }: any) {
             <Text style={styles.actionButtonText}>{t.openAppSettings}</Text>
           </TouchableOpacity>
           <Text style={styles.helperText}>
-            Tip: Athan notification on/off controls are available on the Prayer Times screen for each prayer.
+            {t.athanTip}
           </Text>
-          <Text style={styles.helperText}>
-            After restarting your phone, open Prayer Times once to refresh the next 7 days of athan notifications.
-          </Text>
+          {/* Long-press this tip to reach the hidden diagnostics screens */}
+          <TouchableOpacity
+            activeOpacity={1}
+            delayLongPress={1500}
+            onLongPress={() =>
+              showAlert({
+                title: 'Diagnostics',
+                message: 'Hidden developer tools',
+                variant: 'info',
+                buttons: [
+                  {
+                    text: t.athanDiagnostics,
+                    onPress: () => navigation?.navigate?.('AthanDiagnostics'),
+                  },
+                  {
+                    text: 'Audio Diagnostics',
+                    onPress: () => navigation?.navigate?.('AudioDiagnostics'),
+                  },
+                  { text: t.cancel, role: 'cancel' },
+                ],
+              })
+            }
+          >
+            <Text style={styles.helperText}>
+              {t.restartTip}
+            </Text>
+          </TouchableOpacity>
         </View>
 
         <View style={{ height: 50 }} />
@@ -576,10 +571,6 @@ export default function SettingsScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scroll: { padding: 20, paddingBottom: 42 },
-  introTile: {
-    marginHorizontal: 0,
-    marginBottom: 16,
-  },
   section: {
     marginBottom: 16,
     backgroundColor: 'rgba(255,255,255,0.08)',

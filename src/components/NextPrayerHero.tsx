@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { UI_COLORS, UI_RADII } from '../theme/ui';
 import { useLanguage } from '../i18n';
 import { getNextPrayerFromCache, type NextPrayerFromCache } from '../services/prayerTimesService';
+import { Ionicons } from '@expo/vector-icons';
 
 const formatClock = (date: Date): string =>
   `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
@@ -28,6 +29,8 @@ export default function NextPrayerHero({ onPress }: { onPress: () => void }) {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
+      // Still mounted behind another tab: don't show the time it was left at
+      setNow(Date.now());
 
       const load = async () => {
         const info = await getNextPrayerFromCache();
@@ -91,7 +94,7 @@ export default function NextPrayerHero({ onPress }: { onPress: () => void }) {
     <TouchableOpacity style={styles.card} activeOpacity={0.85} onPress={onPress}>
       <View style={styles.topRow}>
         <Text style={styles.label}>{t.nextPrayer}</Text>
-        <Text style={styles.city}>📍 {next.city}</Text>
+        <Text style={styles.city}><Ionicons name="location-outline" size={13} /> {next.city}</Text>
       </View>
       <View style={styles.mainRow}>
         <Text style={styles.prayerName}>{prayerLabels[next.name] ?? next.name}</Text>

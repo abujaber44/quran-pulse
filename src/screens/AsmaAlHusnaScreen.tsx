@@ -24,7 +24,6 @@ import {
   deleteTrackAudio,
 } from '../services/audioDownloadService';
 import GlassBackground from '../components/GlassBackground';
-import ScreenIntroTile from '../components/ScreenIntroTile';
 import CompactPlayerCard from '../components/CompactPlayerCard';
 import { getAiInsight } from '../services/aiService';
 import ReportAiButton from '../components/ReportAiButton';
@@ -265,10 +264,10 @@ export default function AthkarScreen({ route }: any) {
           setFilteredNames(json.data);
           setNamesError(null);
         } else {
-          setNamesError('Failed to load Asma Al-Husna');
+          setNamesError(t.namesLoadFailed);
         }
       } catch {
-        setNamesError('Network error. Please check your connection.');
+        setNamesError(t.namesNetworkError);
       } finally {
         setNamesLoading(false);
       }
@@ -503,7 +502,7 @@ export default function AthkarScreen({ route }: any) {
                 : getSmartFadlFallback(item)}
           </Text>
           {item.source && item.source.trim().length > 0 ? (
-            <Text style={styles.fadlSourceText}>Source: {item.source}</Text>
+            <Text style={styles.fadlSourceText}>{t.fadlSource}: {item.source}</Text>
           ) : null}
         </View>
       ) : null}
@@ -549,7 +548,7 @@ export default function AthkarScreen({ route }: any) {
         <>
           <CompactPlayerCard
             isDark={isDark}
-            badgeLabel="🔊"
+            badgeLabel={<Ionicons name="volume-high-outline" size={16} />}
             title={athkarPeriod === 'morning' ? t.morningAthkar : t.eveningAthkar}
             currentMs={loadedAudioPeriod === athkarPeriod ? (athkarPlayerStatus.currentTime || 0) * 1000 : 0}
             durationMs={loadedAudioPeriod === athkarPeriod ? (athkarPlayerStatus.duration || 0) * 1000 : 0}
@@ -637,10 +636,10 @@ export default function AthkarScreen({ route }: any) {
           </View>
 
           <Text style={styles.helperText}>
-            Tap beads to count to 33, then continue to next dhikr word.
+            {t.tasbeehHelp}
           </Text>
           <Text style={styles.helperText}>
-            Full cycles completed: {tasbeehCycles}
+            {t.tasbeehFullCycles}: {tasbeehCycles}
           </Text>
 
           <TouchableOpacity style={styles.resetButton} onPress={resetTasbeeh}>
@@ -698,7 +697,7 @@ export default function AthkarScreen({ route }: any) {
       {namesLoading ? (
         <View style={styles.stateBox}>
           <ActivityIndicator size="large" color={UI_COLORS.primary} />
-          <Text style={styles.loadingText}>Loading Asma Al-Husna...</Text>
+          <Text style={styles.loadingText}>{t.namesLoading}</Text>
         </View>
       ) : namesError ? (
         <View style={styles.stateBox}>
@@ -719,12 +718,6 @@ export default function AthkarScreen({ route }: any) {
   return (
     <GlassBackground isDark={isDark}>
     <View style={[styles.container]}>
-      <ScreenIntroTile
-        title={t.athkarScreenTitle}
-        description={t.athkarScreenDesc}
-        isDark={isDark}
-        style={styles.introTile}
-      />
 
       <View style={styles.featureTabs}>
         <TouchableOpacity
@@ -766,9 +759,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   darkContainer: {
-  },
-  introTile: {
-    marginBottom: 8,
   },
   featureTabs: {
     flexDirection: 'row',
@@ -876,7 +866,7 @@ const styles = StyleSheet.create({
     color: '#5ddb92',
     fontWeight: '700',
     flex: 1,
-    marginRight: 10,
+    marginEnd: 10,
   },
   repeatBadge: {
     backgroundColor: 'rgba(31,157,85,0.2)',
@@ -967,6 +957,7 @@ const styles = StyleSheet.create({
   athkarText: {
     color: UI_COLORS.text,
     textAlign: 'right',
+    direction: 'ltr', // keeps this side fixed when the app is right-to-left
     writingDirection: 'rtl',
   },
   tasbeehScroll: {
@@ -1056,7 +1047,7 @@ const styles = StyleSheet.create({
     width: 56,
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginLeft: 12,
+    marginStart: 12,
     paddingVertical: 4,
   },
   bead: {
@@ -1140,7 +1131,7 @@ const styles = StyleSheet.create({
     backgroundColor: UI_COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 16,
+    marginEnd: 16,
   },
   number: {
     color: UI_COLORS.white,
@@ -1155,6 +1146,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     color: UI_COLORS.text,
     textAlign: 'right',
+    direction: 'ltr', // keeps this side fixed when the app is right-to-left
     marginBottom: 6,
   },
   transliteration: {

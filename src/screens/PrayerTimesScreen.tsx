@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import {
   View,
   Text,
@@ -23,8 +24,8 @@ import { useThemedAlert } from '../context/ThemedAlertContext';
 import debounce from 'lodash.debounce';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 import Countdown from '../components/Countdown';
+import LinkRows from '../components/LinkRows';
 import GlassBackground from '../components/GlassBackground';
-import ScreenIntroTile from '../components/ScreenIntroTile';
 import { canScheduleExactAlarms, openExactAlarmSettings } from '../services/exactAlarmService';
 import { ATHAN_SCHEDULE_WINDOW_DAYS } from '../utils/athanNotifications';
 import {
@@ -52,12 +53,18 @@ import {
   parsePrayerTime,
   toLocalDateKey,
   dateKeyToLocalDate,
+  findPrayersAround,
+  prayerInstant,
+  type PrayerName,
   type PrayerScheduleDay,
 } from '../services/prayerTimesService';
+import Chevron from '../components/Chevron';
+import DirectionRoot from '../components/DirectionRoot';
 
 interface Prayer {
   name: string;
   time: string;
+  at?: number;
   enabled: boolean;
 }
 
@@ -76,38 +83,15 @@ const formatTimeFromRaw = (raw: string): string => {
   return `${String(parsed.hour).padStart(2, '0')}:${String(parsed.minute).padStart(2, '0')}`;
 };
 
-const getNextPrayerInfo = (prayerList: Prayer[], now: Date): NextPrayerInfo | null => {
-  for (const prayer of prayerList) {
-    const parsed = parsePrayerTime(prayer.time);
-    if (!parsed) continue;
-
-    const prayerDate = new Date(now);
-    prayerDate.setHours(parsed.hour, parsed.minute, 0, 0);
-    if (prayerDate > now) {
-      return {
-        name: prayer.name,
-        time: formatTimeFromRaw(prayer.time),
-        remainingMs: prayerDate.getTime() - now.getTime(),
-        isTomorrow: false,
-      };
-    }
-  }
-
-  const firstValidPrayer = prayerList.find((prayer) => parsePrayerTime(prayer.time));
-  if (!firstValidPrayer) return null;
-
-  const parsedFirst = parsePrayerTime(firstValidPrayer.time);
-  if (!parsedFirst) return null;
-
-  const tomorrowPrayerDate = new Date(now);
-  tomorrowPrayerDate.setDate(tomorrowPrayerDate.getDate() + 1);
-  tomorrowPrayerDate.setHours(parsedFirst.hour, parsedFirst.minute, 0, 0);
-
+const getNextPrayerInfo = (days: PrayerScheduleDay[], now: Date): NextPrayerInfo | null => {
+  const { next } = findPrayersAround(days, now);
+  if (!next) return null;
+  const day = days.find((entry) => entry.dateKey === next.dateKey);
   return {
-    name: firstValidPrayer.name,
-    time: formatTimeFromRaw(firstValidPrayer.time),
-    remainingMs: tomorrowPrayerDate.getTime() - now.getTime(),
-    isTomorrow: true,
+    name: next.name,
+    time: day ? formatTimeFromRaw(day.timings[next.name]) : '',
+    remainingMs: next.at.getTime() - now.getTime(),
+    isTomorrow: next.dateKey > toLocalDateKey(now),
   };
 };
 
@@ -115,40 +99,12 @@ const getNextPrayerInfo = (prayerList: Prayer[], now: Date): NextPrayerInfo | nu
  * Fraction of the interval between the previous prayer and the next one
  * that has elapsed — drives the hero progress bar.
  */
-const getIntervalProgress = (prayerList: Prayer[], now: Date, next: NextPrayerInfo | null): number => {
-  if (!next) return 0;
-
-  const nextParsed = parsePrayerTime(next.time);
-  if (!nextParsed) return 0;
-  const nextDate = new Date(now);
-  if (next.isTomorrow) nextDate.setDate(nextDate.getDate() + 1);
-  nextDate.setHours(nextParsed.hour, nextParsed.minute, 0, 0);
-
-  // Latest prayer already past today; before Fajr, approximate with
-  // yesterday's Isha using today's time (close enough for a progress bar)
-  let prevDate: Date | null = null;
-  for (const prayer of prayerList) {
-    const parsed = parsePrayerTime(prayer.time);
-    if (!parsed) continue;
-    const candidate = new Date(now);
-    candidate.setHours(parsed.hour, parsed.minute, 0, 0);
-    if (candidate <= now && (!prevDate || candidate > prevDate)) {
-      prevDate = candidate;
-    }
-  }
-  if (!prevDate) {
-    const isha = prayerList.find((p) => p.name === 'Isha');
-    const parsedIsha = isha ? parsePrayerTime(isha.time) : null;
-    if (!parsedIsha) return 0;
-    prevDate = new Date(now);
-    prevDate.setDate(prevDate.getDate() - 1);
-    prevDate.setHours(parsedIsha.hour, parsedIsha.minute, 0, 0);
-  }
-
-  const total = nextDate.getTime() - prevDate.getTime();
+const getIntervalProgress = (days: PrayerScheduleDay[], now: Date): number => {
+  const { next, previous } = findPrayersAround(days, now);
+  if (!next || !previous) return 0;
+  const total = next.at.getTime() - previous.at.getTime();
   if (total <= 0) return 0;
-  const elapsed = now.getTime() - prevDate.getTime();
-  return Math.min(1, Math.max(0, elapsed / total));
+  return Math.min(1, Math.max(0, (now.getTime() - previous.at.getTime()) / total));
 };
 
 export default function PrayerTimesScreen({ navigation }: any) {
@@ -215,6 +171,17 @@ export default function PrayerTimesScreen({ navigation }: any) {
     };
     bootstrap();
   }, []);
+
+  // This screen stays open as a tab: today's list must follow the date
+  const loadedDayRef = useRef<string | null>(null);
+  const isFocused = useIsFocused();
+  useEffect(() => {
+    if (!isFocused || loadedDayRef.current === null) return;
+    if (loadedDayRef.current !== toLocalDateKey(new Date(countdownNow))) {
+      loadedDayRef.current = null;
+      void loadSavedData();
+    }
+  }, [isFocused, countdownNow]);
 
   // Past/next markers and the progress bar change slowly; the countdowns tick by themselves
   useEffect(() => {
@@ -417,9 +384,11 @@ export default function PrayerTimesScreen({ navigation }: any) {
         const prayerList: Prayer[] = PRAYER_NAMES.map((name) => ({
           name,
           time: timings[name],
+          at: todaySchedule.at?.[name],
           enabled: initialPrefs?.[name] ?? prayers.find((p) => p.name === name)?.enabled ?? true,
         }));
 
+        loadedDayRef.current = todayKey;
         setPrayerScheduleWindow(scheduleWindow);
         setScheduleFromCache(result.fromCache);
         setPrayers(prayerList);
@@ -439,10 +408,10 @@ export default function PrayerTimesScreen({ navigation }: any) {
         setPrayerScheduleWindow([]);
         setScheduleFromCache(false);
         showAlert({
-          title: result.unresolvedCity ? 'City Not Found' : 'Prayer Times Unavailable',
+          title: result.unresolvedCity ? t.cityNotFoundTitle : t.prayerUnavailableTitle,
           message: result.unresolvedCity
-            ? `We couldn't find "${cityName}" on the map. Please pick a city from the suggestions, or use the locate button.`
-            : `Could not calculate prayer times for "${cityName}". Please try again.`,
+            ? t.cityNotFoundMessage.replace('{city}', cityName)
+            : t.prayerCalcFailed.replace('{city}', cityName),
           variant: 'danger',
         });
         setSearchInput('');
@@ -513,10 +482,13 @@ export default function PrayerTimesScreen({ navigation }: any) {
 
   const qiblaBearing = currentCoordinates ? calculateQiblaBearing(currentCoordinates) : null;
   const distanceToKaabaKm = currentCoordinates ? calculateDistanceToKaabaKm(currentCoordinates) : null;
-  const nextPrayer = useMemo(() => getNextPrayerInfo(prayers, new Date(countdownNow)), [prayers, countdownNow]);
+  const nextPrayer = useMemo(
+    () => getNextPrayerInfo(prayerScheduleWindow, new Date(countdownNow)),
+    [prayerScheduleWindow, countdownNow]
+  );
   const intervalProgress = useMemo(
-    () => getIntervalProgress(prayers, new Date(countdownNow), nextPrayer),
-    [prayers, countdownNow, nextPrayer]
+    () => getIntervalProgress(prayerScheduleWindow, new Date(countdownNow)),
+    [prayerScheduleWindow, countdownNow]
   );
 
   const nextPrayerAt = nextPrayer ? countdownNow + nextPrayer.remainingMs : null;
@@ -542,16 +514,16 @@ export default function PrayerTimesScreen({ navigation }: any) {
 
   const selectedMethod = CALCULATION_METHODS.find((m) => m.id === methodId) ?? CALCULATION_METHODS[0];
 
-  const PRAYER_ICONS: Record<string, string> = { Fajr: '🌅', Dhuhr: '☀️', Asr: '🌤️', Maghrib: '🌇', Isha: '🌙' };
+  const PRAYER_ICONS: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
+    Fajr: 'partly-sunny-outline', Dhuhr: 'sunny-outline', Asr: 'partly-sunny', Maghrib: 'cloudy-night-outline', Isha: 'moon-outline',
+  };
   const PRAYER_LABELS: Record<string, string> = { Fajr: t.fajr, Dhuhr: t.dhuhr, Asr: t.asr, Maghrib: t.maghrib, Isha: t.isha };
 
-  const isPrayerPast = (prayerTime: string): boolean => {
-    const parsed = parsePrayerTime(prayerTime);
-    if (!parsed) return false;
-    const now = new Date();
-    const pDate = new Date(now);
-    pDate.setHours(parsed.hour, parsed.minute, 0, 0);
-    return pDate <= now;
+  const isPrayerPast = (name: string): boolean => {
+    const todayKey = toLocalDateKey(new Date());
+    const today = prayerScheduleWindow.find((entry) => entry.dateKey === todayKey);
+    const at = today ? prayerInstant(today, name as PrayerName) : null;
+    return at !== null && at <= new Date();
   };
 
   if (loading) {
@@ -579,20 +551,17 @@ export default function PrayerTimesScreen({ navigation }: any) {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Intro */}
-        <View style={styles.headerContainer}>
-          <ScreenIntroTile
-            title={t.prayerTimesTitle}
-            description={t.prayerTimesDescription}
-            isDark={isDark}
-            style={styles.introTile}
-          />
-        </View>
+        <LinkRows
+          style={styles.shortcuts}
+          rows={[
+            { key: 'calendar', icon: 'calendar-outline', label: t.islamicCalendar, onPress: () => navigation.navigate('Calendar') },
+          ]}
+        />
 
         {/* Next Prayer hero */}
         <View style={styles.heroCard}>
           <View style={styles.heroDatesRow}>
-            <Text style={styles.heroCity}>📍 {city}</Text>
+            <Text style={styles.heroCity}><Ionicons name="location-outline" size={13} /> {city}</Text>
             <View style={styles.heroDates}>
               {hijriToday ? <Text style={styles.heroHijri}>{hijriToday}</Text> : null}
               <Text style={styles.heroGregorian}>{gregorianToday}</Text>
@@ -604,7 +573,8 @@ export default function PrayerTimesScreen({ navigation }: any) {
             <>
               <View style={styles.heroPrayerRow}>
                 <Text style={styles.heroPrayerName}>
-                  {PRAYER_ICONS[nextPrayer.name] ?? '🕌'} {PRAYER_LABELS[nextPrayer.name] ?? nextPrayer.name}
+                  <Ionicons name={PRAYER_ICONS[nextPrayer.name] ?? 'time-outline'} size={20} />{' '}
+                  {PRAYER_LABELS[nextPrayer.name] ?? nextPrayer.name}
                 </Text>
                 <Text style={styles.heroPrayerTime}>{nextPrayer.time}</Text>
               </View>
@@ -663,7 +633,7 @@ export default function PrayerTimesScreen({ navigation }: any) {
               />
               {searchInput.length > 0 && (
                 <TouchableOpacity onPress={() => { setSearchInput(''); setSuggestions([]); }}>
-                  <Text style={styles.searchClear}>✕</Text>
+                  <Text style={styles.searchClear}><Ionicons name="close" size={16} /></Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -682,7 +652,7 @@ export default function PrayerTimesScreen({ navigation }: any) {
                       style={styles.suggestionItem}
                       onPress={() => handleSelectSuggestion(item)}
                     >
-                      <Text style={styles.suggestionIcon}>📍</Text>
+                      <Text style={styles.suggestionIcon}><Ionicons name="location-outline" size={15} /></Text>
                       <Text style={styles.suggestionText}>{item}</Text>
                     </TouchableOpacity>
                   ))
@@ -704,7 +674,7 @@ export default function PrayerTimesScreen({ navigation }: any) {
               <Text style={styles.methodValue}>
                 {lang === 'ar' ? selectedMethod.labelAr : selectedMethod.label}
               </Text>
-              <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.4)" />
+              <Chevron size={14} color="rgba(255,255,255,0.4)" />
             </View>
           </TouchableOpacity>
         </View>
@@ -714,11 +684,11 @@ export default function PrayerTimesScreen({ navigation }: any) {
           <View style={styles.qiblaCard}>
             <View style={styles.qiblaSummaryRow}>
               <View style={styles.qiblaSummaryPill}>
-                <Text style={styles.qiblaSummaryLabel}>🧭 {t.qiblaShort}</Text>
+                <Text style={styles.qiblaSummaryLabel}><Ionicons name="compass-outline" size={13} /> {t.qiblaShort}</Text>
                 <Text style={styles.qiblaSummaryValue}>{Math.round(qiblaBearing)}°</Text>
               </View>
               <View style={styles.qiblaSummaryPill}>
-                <Text style={styles.qiblaSummaryLabel}>🕋 {t.distanceShort}</Text>
+                <Text style={styles.qiblaSummaryLabel}><Ionicons name="navigate-outline" size={13} /> {t.distanceShort}</Text>
                 <Text style={styles.qiblaSummaryValue}>
                   {distanceToKaabaKm !== null ? `${distanceToKaabaKm.toFixed(0)} km` : '--'}
                 </Text>
@@ -738,7 +708,7 @@ export default function PrayerTimesScreen({ navigation }: any) {
         {/* Prayer Times Cards */}
         {prayers.map((prayer, i) => {
           const isNext = nextPrayer?.name === prayer.name && !nextPrayer?.isTomorrow;
-          const past = isPrayerPast(prayer.time);
+          const past = isPrayerPast(prayer.name);
           return (
             <React.Fragment key={prayer.name}>
               <View
@@ -749,7 +719,7 @@ export default function PrayerTimesScreen({ navigation }: any) {
                 ]}
               >
                 <View style={styles.prayerCardLeft}>
-                  <Text style={styles.prayerIcon}>{PRAYER_ICONS[prayer.name] ?? '🕌'}</Text>
+                  <Text style={styles.prayerIcon}><Ionicons name={PRAYER_ICONS[prayer.name] ?? 'time-outline'} size={20} color={UI_COLORS.accent} /></Text>
                   <View>
                     <Text style={[styles.prayerName, past && styles.prayerNamePast]}>
                       {PRAYER_LABELS[prayer.name] ?? prayer.name}
@@ -774,7 +744,7 @@ export default function PrayerTimesScreen({ navigation }: any) {
               {prayer.name === 'Fajr' && todaySchedule?.timings.Sunrise ? (
                 <View style={styles.sunriseRow}>
                   <Text style={styles.sunriseText}>
-                    🌄 {t.sunriseLabel} · {formatTimeFromRaw(todaySchedule.timings.Sunrise)}
+                    <Ionicons name="partly-sunny-outline" size={13} /> {t.sunriseLabel} · {formatTimeFromRaw(todaySchedule.timings.Sunrise)}
                   </Text>
                 </View>
               ) : null}
@@ -785,7 +755,7 @@ export default function PrayerTimesScreen({ navigation }: any) {
         {/* Night worship times */}
         {todaySchedule && (todaySchedule.timings.Midnight || todaySchedule.timings.Lastthird) ? (
           <View style={styles.nightCard}>
-            <Text style={styles.nightTitle}>🌌 {t.nightTimes}</Text>
+            <Text style={styles.nightTitle}><Ionicons name="moon-outline" size={15} /> {t.nightTimes}</Text>
             <Text style={styles.nightSubtitle}>{t.nightTimesSubtitle}</Text>
             <View style={styles.nightRow}>
               {todaySchedule.timings.Midnight ? (
@@ -808,7 +778,7 @@ export default function PrayerTimesScreen({ navigation }: any) {
         {prayerScheduleWindow.length > 1 && (
           <View style={styles.weeklyCard}>
             <TouchableOpacity style={styles.weeklyHeader} onPress={() => setShowWeekly((v) => !v)}>
-              <Text style={styles.weeklyTitle}>📅 {t.weeklyTimetable}</Text>
+              <Text style={styles.weeklyTitle}><Ionicons name="calendar-outline" size={15} /> {t.weeklyTimetable}</Text>
               <Ionicons
                 name={showWeekly ? 'chevron-up' : 'chevron-down'}
                 size={16}
@@ -872,26 +842,28 @@ export default function PrayerTimesScreen({ navigation }: any) {
       animationType="fade"
       onRequestClose={() => setShowMethodModal(false)}
     >
-      <Pressable style={styles.modalBackdrop} onPress={() => setShowMethodModal(false)}>
-        <Pressable style={styles.modalCard} onPress={() => undefined}>
-          <Text style={styles.modalTitle}>{t.calcMethod}</Text>
-          {CALCULATION_METHODS.map((method) => {
-            const isActive = method.id === methodId;
-            return (
-              <TouchableOpacity
-                key={method.id}
-                style={[styles.methodOption, isActive && styles.methodOptionActive]}
-                onPress={() => handleSelectMethod(method.id)}
-              >
-                <Text style={[styles.methodOptionText, isActive && styles.methodOptionTextActive]}>
-                  {lang === 'ar' ? method.labelAr : method.label}
-                </Text>
-                {isActive && <Ionicons name="checkmark" size={16} color="#5ddb92" />}
-              </TouchableOpacity>
-            );
-          })}
+      <DirectionRoot>
+        <Pressable style={styles.modalBackdrop} onPress={() => setShowMethodModal(false)}>
+          <Pressable style={styles.modalCard} onPress={() => undefined}>
+            <Text style={styles.modalTitle}>{t.calcMethod}</Text>
+            {CALCULATION_METHODS.map((method) => {
+              const isActive = method.id === methodId;
+              return (
+                <TouchableOpacity
+                  key={method.id}
+                  style={[styles.methodOption, isActive && styles.methodOptionActive]}
+                  onPress={() => handleSelectMethod(method.id)}
+                >
+                  <Text style={[styles.methodOptionText, isActive && styles.methodOptionTextActive]}>
+                    {lang === 'ar' ? method.labelAr : method.label}
+                  </Text>
+                  {isActive && <Ionicons name="checkmark" size={16} color="#5ddb92" />}
+                </TouchableOpacity>
+              );
+            })}
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </DirectionRoot>
     </Modal>
     </GlassBackground>
   );
@@ -902,8 +874,8 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   loadingText: { marginTop: 16, fontSize: 16, color: UI_COLORS.text },
   scrollContent: { padding: 16, paddingBottom: 40 },
+  shortcuts: { marginBottom: 14 },
   headerContainer: { alignItems: 'center', marginBottom: 8, width: '100%' },
-  introTile: { width: '100%', marginHorizontal: 0, marginBottom: 12 },
 
   heroCard: {
     backgroundColor: 'rgba(31,157,85,0.12)',
@@ -1206,7 +1178,7 @@ const styles = StyleSheet.create({
   weeklyDayCell: {
     flex: 1.2,
     textAlign: 'left',
-    paddingLeft: 4,
+    paddingStart: 4,
     fontWeight: '700',
   },
   weeklyCellToday: {
@@ -1253,7 +1225,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   searchIcon: {
-    marginRight: 8,
+    marginEnd: 8,
   },
   cityInput: {
     flex: 1,
@@ -1265,7 +1237,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: UI_COLORS.textMuted,
     fontWeight: '600',
-    paddingLeft: 8,
+    paddingStart: 8,
   },
   suggestionsContainer: {
     backgroundColor: 'rgba(18,46,63,0.97)',
@@ -1296,6 +1268,7 @@ const styles = StyleSheet.create({
   },
   suggestionIcon: {
     fontSize: 14,
+    color: UI_COLORS.textMuted,
   },
   suggestionText: {
     fontSize: 15,

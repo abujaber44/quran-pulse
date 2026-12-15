@@ -19,11 +19,9 @@ import { resolveArabicFontFamily } from '../theme/fonts';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 import { UI_GLASS } from '../theme/ui';
 import GlassBackground from '../components/GlassBackground';
-import ScreenIntroTile from '../components/ScreenIntroTile';
-import MemorizationQuizModal from '../components/MemorizationQuizModal';
 import RevealPracticeModal from '../components/RevealPracticeModal';
-import type { BookmarkForQuiz } from '../services/aiService';
 import { useLanguage } from '../i18n';
+import useSurahName from '../hooks/useSurahName';
 import { getPageBookmark, savePageBookmark, getPageBookmarkHistory, type PageBookmark } from './MushafReaderScreen';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -44,12 +42,12 @@ export default function BookmarksScreen({ route }: any) {
   const [selectedTag, setSelectedTag] = useState<'all' | BookmarkTag>('all');
   const [pageBookmark, setPageBookmarkState] = useState<PageBookmark | null>(null);
   const [bookmarkHistory, setBookmarkHistory] = useState<PageBookmark[]>([]);
-  const [quizModalVisible, setQuizModalVisible] = useState(false);
   const [practiceModalVisible, setPracticeModalVisible] = useState(false);
   const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
   const { settings } = useSettings();
   const { showAlert } = useThemedAlert();
   const { t } = useLanguage();
+  const surahName = useSurahName();
   const isDark = settings.isDarkMode;
   const ayahFontSize = Math.max(24, settings.arabicFontSize - 6);
   const arabicFontFamily = resolveArabicFontFamily(settings.arabicFontFamily);
@@ -133,7 +131,7 @@ export default function BookmarksScreen({ route }: any) {
     <TouchableOpacity style={styles.card} onPress={() => handlePress(item)}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.surahName}>{item.surahName}</Text>
+          <Text style={styles.surahName}>{surahName(item.surahId, item.surahName)}</Text>
           <Text style={styles.ayahNumber}>{t.ayah} {item.ayahNum}</Text>
         </View>
         <View style={styles.headerRight}>
@@ -196,12 +194,6 @@ export default function BookmarksScreen({ route }: any) {
   return (
     <GlassBackground isDark={isDark}>
     <View style={styles.container}>
-      <ScreenIntroTile
-        title={t.bookmarksTitle}
-        description={t.bookmarksDescription}
-        isDark={isDark}
-        style={styles.introTile}
-      />
       <View style={styles.filtersRow}>
         <TouchableOpacity
           style={[styles.filterChip, selectedTag === 'all' && styles.filterChipActive]}
@@ -232,16 +224,10 @@ export default function BookmarksScreen({ route }: any) {
       {selectedTag === 'memorize' && visibleBookmarks.length >= 1 && (
         <View style={styles.memorizeActionsRow}>
           <TouchableOpacity
-            style={[styles.coachButton, styles.memorizeActionButton]}
-            onPress={() => setQuizModalVisible(true)}
-          >
-            <Text style={styles.coachButtonText}>{t.aiCoach}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
             style={[styles.practiceButton, styles.memorizeActionButton]}
             onPress={() => setPracticeModalVisible(true)}
           >
-            <Text style={styles.coachButtonText}>🎙 {t.practice}</Text>
+            <Text style={styles.coachButtonText}>{t.practice}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -307,20 +293,6 @@ export default function BookmarksScreen({ route }: any) {
         contentContainerStyle={styles.list}
       />
 
-      <MemorizationQuizModal
-        visible={quizModalVisible}
-        onClose={() => setQuizModalVisible(false)}
-        bookmarks={bookmarks
-          .filter((b) => b.tag === 'memorize')
-          .map((b): BookmarkForQuiz => ({
-            surahId: b.surahId,
-            surahName: b.surahName,
-            ayahNum: b.ayahNum,
-            ayahText: b.ayahText,
-            translation: b.translation,
-          }))}
-      />
-
       <RevealPracticeModal
         visible={practiceModalVisible}
         onClose={() => setPracticeModalVisible(false)}
@@ -333,7 +305,6 @@ export default function BookmarksScreen({ route }: any) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  introTile: { marginBottom: 12 },
   filtersRow: {
     flexDirection: 'row',
     paddingHorizontal: 16,
@@ -426,6 +397,7 @@ const styles = StyleSheet.create({
   ayahText: {
     fontSize: 26,
     textAlign: 'right',
+    direction: 'ltr', // keeps this side fixed when the app is right-to-left
     color: UI_COLORS.text,
     lineHeight: 42,
   },
@@ -475,15 +447,6 @@ const styles = StyleSheet.create({
     flex: 1,
     marginHorizontal: 0,
     marginBottom: 0,
-  },
-  coachButton: {
-    marginHorizontal: 16,
-    marginBottom: 12,
-    backgroundColor: UI_COLORS.accent,
-    paddingVertical: 14,
-    borderRadius: UI_RADII.sm,
-    alignItems: 'center',
-    ...UI_SHADOWS.card,
   },
   practiceButton: {
     backgroundColor: UI_COLORS.primary,

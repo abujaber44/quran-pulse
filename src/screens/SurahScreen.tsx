@@ -23,10 +23,11 @@ import { getBookmarks, addBookmark, removeBookmark, BookmarkTag } from '../servi
 import { resolveArabicFontFamily } from '../theme/fonts';
 import { UI_COLORS, UI_RADII, UI_SHADOWS, UI_GLASS } from '../theme/ui';
 import GlassBackground from '../components/GlassBackground';
-import ScreenIntroTile from '../components/ScreenIntroTile';
 import CompactPlayerCard from '../components/CompactPlayerCard';
 import AskAyahModal from '../components/AskAyahModal';
+import { ASK_ENABLED } from '../config/features';
 import { useLanguage } from '../i18n';
+import DirectionRoot from '../components/DirectionRoot';
 
 const reciters = [
   { id: 'ar.alafasy', name: 'Mishary Rashid Alafasy' },
@@ -125,7 +126,6 @@ const AyahItem = memo(({
     finally { setLoadingWords(false); }
   };
 
-  const hasExpandedContent = expandedTranslation === ayah.verse_number || expandedTafseer === ayah.verse_number || showWords || showTajweed;
 
   return (
     <TouchableOpacity
@@ -150,14 +150,14 @@ const AyahItem = memo(({
             accessibilityState={{ selected: isBookmarked }}
           >
             <Text style={[styles.topIcon, isBookmarked && styles.topIconActive]}>
-              {isBookmarked ? '★' : '☆'}
+              <Ionicons name={isBookmarked ? 'bookmark' : 'bookmark-outline'} size={18} />
             </Text>
           </TouchableOpacity>
           {isActiveAyah ? (
             <Text style={styles.topIconPlaying}>●</Text>
           ) : !isAnyAyahPlaying ? (
             <TouchableOpacity onPress={() => onPlayAyah(ayah.verse_number)} hitSlop={TOUCH_HIT_SLOP}>
-              <Text style={styles.topIcon}>▶</Text>
+              <Text style={styles.topIcon}><Ionicons name="play" size={18} /></Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -173,38 +173,32 @@ const AyahItem = memo(({
         {ayah.text_uthmani}
       </Text>
 
-      {isExpanded && (
-        <View style={styles.actionBar}>
-          <TouchableOpacity onPress={() => onToggleTranslation(ayah.verse_number)} style={[styles.actionBarBtn, expandedTranslation === ayah.verse_number && styles.actionBarBtnActive]} activeOpacity={0.7}>
-            <MaterialCommunityIcons name="translate" size={20} color={expandedTranslation === ayah.verse_number ? UI_COLORS.primary : UI_COLORS.textMuted} />
-            <Text style={[styles.actionBarLabel, expandedTranslation === ayah.verse_number && styles.actionBarLabelActive]}>{t.actionTranslation}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => onToggleTafseer(ayah.verse_number)} style={[styles.actionBarBtn, expandedTafseer === ayah.verse_number && styles.actionBarBtnActive]} activeOpacity={0.7}>
-            <MaterialCommunityIcons name="book-open-variant" size={20} color={expandedTafseer === ayah.verse_number ? UI_COLORS.primary : UI_COLORS.textMuted} />
-            <Text style={[styles.actionBarLabel, expandedTafseer === ayah.verse_number && styles.actionBarLabelActive]}>{t.actionTafsir}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={toggleWordByWord} style={[styles.actionBarBtn, showWords && styles.actionBarBtnActive]} activeOpacity={0.7}>
-            <MaterialCommunityIcons name="abjad-arabic" size={20} color={showWords ? UI_COLORS.primary : UI_COLORS.textMuted} />
-            <Text style={[styles.actionBarLabel, showWords && styles.actionBarLabelActive]}>{t.actionWords}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setShowTajweed(!showTajweed)} style={[styles.actionBarBtn, showTajweed && styles.actionBarBtnActive]} activeOpacity={0.7}>
-            <Ionicons name="color-palette-outline" size={20} color={showTajweed ? UI_COLORS.primary : UI_COLORS.textMuted} />
-            <Text style={[styles.actionBarLabel, showTajweed && styles.actionBarLabelActive]}>{t.tajweed}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => onAskAI(ayah)} style={styles.actionBarBtn} activeOpacity={0.7}>
-            <MaterialCommunityIcons name="creation" size={20} color={UI_COLORS.accent} />
-            <Text style={[styles.actionBarLabel, styles.actionBarLabelAccent]}>AI</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => onShare?.({ arabicText: ayah.text_uthmani, translation: ayah.translation ?? '', verseKey: ayah.verse_key })} style={styles.actionBarBtn} activeOpacity={0.7}>
-            <Ionicons name="share-outline" size={20} color={UI_COLORS.textMuted} />
-            <Text style={styles.actionBarLabel}>{t.actionShare}</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {!isExpanded && !hasExpandedContent && (
-        <Text style={styles.tapHint}>•••</Text>
-      )}
+      <View style={styles.actionBar}>
+        <TouchableOpacity onPress={() => onToggleTranslation(ayah.verse_number)} style={[styles.actionBarBtn, expandedTranslation === ayah.verse_number && styles.actionBarBtnActive]} activeOpacity={0.7}>
+          <MaterialCommunityIcons name="translate" size={20} color={expandedTranslation === ayah.verse_number ? UI_COLORS.primary : UI_COLORS.textMuted} />
+          <Text style={[styles.actionBarLabel, expandedTranslation === ayah.verse_number && styles.actionBarLabelActive]}>{t.actionTranslation}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => onToggleTafseer(ayah.verse_number)} style={[styles.actionBarBtn, expandedTafseer === ayah.verse_number && styles.actionBarBtnActive]} activeOpacity={0.7}>
+          <MaterialCommunityIcons name="book-open-variant" size={20} color={expandedTafseer === ayah.verse_number ? UI_COLORS.primary : UI_COLORS.textMuted} />
+          <Text style={[styles.actionBarLabel, expandedTafseer === ayah.verse_number && styles.actionBarLabelActive]}>{t.actionTafsir}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={toggleWordByWord} style={[styles.actionBarBtn, showWords && styles.actionBarBtnActive]} activeOpacity={0.7}>
+          <MaterialCommunityIcons name="abjad-arabic" size={20} color={showWords ? UI_COLORS.primary : UI_COLORS.textMuted} />
+          <Text style={[styles.actionBarLabel, showWords && styles.actionBarLabelActive]}>{t.actionWords}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => setShowTajweed(!showTajweed)} style={[styles.actionBarBtn, showTajweed && styles.actionBarBtnActive]} activeOpacity={0.7}>
+          <Ionicons name="color-palette-outline" size={20} color={showTajweed ? UI_COLORS.primary : UI_COLORS.textMuted} />
+          <Text style={[styles.actionBarLabel, showTajweed && styles.actionBarLabelActive]}>{t.tajweed}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => onAskAI(ayah)} style={styles.actionBarBtn} activeOpacity={0.7}>
+          <MaterialCommunityIcons name="creation" size={20} color={UI_COLORS.accent} />
+          <Text style={[styles.actionBarLabel, styles.actionBarLabelAccent]}>{t.aiShort}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => onShare?.({ arabicText: ayah.text_uthmani, translation: ayah.translation ?? '', verseKey: ayah.verse_key })} style={styles.actionBarBtn} activeOpacity={0.7}>
+          <Ionicons name="share-outline" size={20} color={UI_COLORS.textMuted} />
+          <Text style={styles.actionBarLabel}>{t.actionShare}</Text>
+        </TouchableOpacity>
+      </View>
 
       {showWords && words.length > 0 && (
         <View style={styles.wordGrid}>
@@ -245,6 +239,7 @@ type SurahPlayerBarProps = {
 };
 
 const SurahPlayerBar = memo(({ surahId, surahVersesCount, isDark, onPlayAyahByNumber }: SurahPlayerBarProps) => {
+  const { t } = useLanguage();
   const {
     currentAyah,
     togglePlayPause,
@@ -307,8 +302,8 @@ const SurahPlayerBar = memo(({ surahId, surahVersesCount, isDark, onPlayAyahByNu
     <CompactPlayerCard
       isDark={isDark}
       badgeLabel={String(currentAyah.ayah)}
-      title="Now Playing"
-      subtitle={`Surah ${surahId}`}
+      title={t.nowPlaying}
+      subtitle={`${t.surahWord} ${surahId}`}
       currentMs={positionMillis}
       durationMs={durationMillis}
       isPlaying={isPlaying}
@@ -331,6 +326,7 @@ const SurahPlayerBar = memo(({ surahId, surahVersesCount, isDark, onPlayAyahByNu
 });
 
 export default function SurahScreen({ route }: any) {
+  const navigation = useNavigation();
   const { surah, surahs } = route.params;
   const [ayahs, setAyahs] = useState<any[]>([]);
   const [reciterModal, setReciterModal] = useState(false);
@@ -353,7 +349,7 @@ export default function SurahScreen({ route }: any) {
   const [shareAyah, setShareAyah] = useState<{ arabicText: string; translation: string; verseKey: string } | null>(null);
   const [surahInfo, setSurahInfo] = useState<SurahInfo | null>(null);
   const [expandedAyahNum, setExpandedAyahNum] = useState<number | null>(null);
-  const [showSurahDesc, setShowSurahDesc] = useState(true);
+  const [showSurahDesc, setShowSurahDesc] = useState(false);
   const hasAutoExpandedRef = useRef(false);
 
   useEffect(() => {
@@ -389,7 +385,6 @@ export default function SurahScreen({ route }: any) {
   const flatListRef = useRef<FlatList<any>>(null);
   const initialAyahScrollInProgressRef = useRef(false);
 
-  const navigation = useNavigation();
 
   const {
     playAyah,
@@ -720,13 +715,17 @@ export default function SurahScreen({ route }: any) {
   }, [bookmarkedAyahs, saveBookmarkWithTag, showAlert, surah.id]);
 
   const handleAskAI = useCallback((ayah: any) => {
+    if (ASK_ENABLED) {
+      (navigation as any).navigate('Ask', { verseKey: ayah.verse_key, nonce: Date.now() });
+      return;
+    }
     setAskAyah({
       ayahNumber: ayah.verse_number,
       verseKey: ayah.verse_key,
       arabicText: ayah.text_uthmani,
       translation: ayah.translation ?? '',
     });
-  }, []);
+  }, [navigation]);
 
   const isDark = settings.isDarkMode;
   const ayahArabicFontSize = Math.max(24, settings.arabicFontSize);
@@ -828,6 +827,10 @@ export default function SurahScreen({ route }: any) {
     toggleExpandAyah,
   ]);
 
+  // The source has no Arabic introductions; English text is no use to an Arabic reader
+  const description = surahInfo?.shortDescription ?? '';
+  const introduction = lang !== 'ar' || /[\u0621-\u064A]/.test(description) ? description : '';
+
   return (
     <GlassBackground isDark={isDark}>
       <View style={styles.container}>
@@ -839,33 +842,39 @@ export default function SurahScreen({ route }: any) {
             onPlayAyahByNumber={handlePlayAyah}
           />
         ) : (
-          <TouchableOpacity activeOpacity={0.8} onPress={() => setShowSurahDesc(prev => !prev)}>
-            <ScreenIntroTile
-              title={surah.name_arabic}
-              subtitle={showSurahDesc
-                ? (surahInfo?.shortDescription
-                  ? `${surah.name_simple} — ${surahInfo.shortDescription}`
-                  : `${surah.name_simple} (${surah.translated_name.name})`)
-                : undefined}
-              titleFontFamily={arabicFontFamily}
-              isDark={isDark}
-              style={styles.introTile}
-            />
+          <TouchableOpacity
+            style={styles.surahHeader}
+            activeOpacity={0.8}
+            disabled={!introduction}
+            onPress={() => setShowSurahDesc(prev => !prev)}
+          >
+            <Text style={[styles.surahTitle, arabicFontFamily ? { fontFamily: arabicFontFamily } : null]}>
+              {surah.name_arabic}
+            </Text>
+            {lang !== 'ar' && (
+              <Text style={styles.surahSubtitle}>{surah.name_simple} · {surah.translated_name.name}</Text>
+            )}
+            {!!introduction && (
+              <>
+                {showSurahDesc && <Text style={styles.surahDescription}>{introduction}</Text>}
+                <Text style={styles.surahMore}>{showSurahDesc ? t.askShowLess : t.aboutSurah}</Text>
+              </>
+            )}
           </TouchableOpacity>
         )}
 
         {surahInfo && (
           <View style={styles.surahInfoRow}>
             <View style={styles.surahInfoChip}>
-              <Text style={styles.surahInfoIcon}>{surahInfo.revelationPlace === 'makkah' ? '🕋' : '🕌'}</Text>
+              <Text style={styles.surahInfoIcon}><Ionicons name="location-outline" size={14} /></Text>
               <Text style={styles.surahInfoText}>{surahInfo.revelationPlace === 'makkah' ? t.meccan : t.medinan}</Text>
             </View>
             <View style={styles.surahInfoChip}>
-              <Text style={styles.surahInfoIcon}>📜</Text>
+              <Text style={styles.surahInfoIcon}><Ionicons name="time-outline" size={14} /></Text>
               <Text style={styles.surahInfoText}>{t.revelationOrder}: {surahInfo.revelationOrder}</Text>
             </View>
             <View style={styles.surahInfoChip}>
-              <Text style={styles.surahInfoIcon}>📖</Text>
+              <Text style={styles.surahInfoIcon}><Ionicons name="book-outline" size={14} /></Text>
               <Text style={styles.surahInfoText}>{surahInfo.versesCount} {t.numberOfVerses}</Text>
             </View>
           </View>
@@ -914,73 +923,77 @@ export default function SurahScreen({ route }: any) {
 
         {/* Reciter Modal */}
         <Modal visible={reciterModal} animationType="slide" transparent>
-          <View style={styles.modalOverlay}>
-            <View style={styles.modal}>
-              <Text style={styles.modalTitle}>{t.chooseReciter}</Text>
-              <FlatList
-                data={reciters}
-                keyExtractor={(item) => item.id}
-                renderItem={({ item }) => (
-                  <TouchableOpacity
-                    style={styles.modalItem}
-                    onPress={() => {
-                      setReciter(item);
-                      setReciterModal(false);
-                    }}
-                  >
-                    <Text style={styles.modalItemText}>{item.name}</Text>
-                  </TouchableOpacity>
-                )}
-              />
-              <TouchableOpacity onPress={() => setReciterModal(false)}>
-                <Text style={styles.modalClose}>{t.close}</Text>
-              </TouchableOpacity>
+          <DirectionRoot>
+            <View style={styles.modalOverlay}>
+              <View style={styles.modal}>
+                <Text style={styles.modalTitle}>{t.chooseReciter}</Text>
+                <FlatList
+                  data={reciters}
+                  keyExtractor={(item) => item.id}
+                  renderItem={({ item }) => (
+                    <TouchableOpacity
+                      style={styles.modalItem}
+                      onPress={() => {
+                        setReciter(item);
+                        setReciterModal(false);
+                      }}
+                    >
+                      <Text style={styles.modalItemText}>{item.name}</Text>
+                    </TouchableOpacity>
+                  )}
+                />
+                <TouchableOpacity onPress={() => setReciterModal(false)}>
+                  <Text style={styles.modalClose}>{t.close}</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
+          </DirectionRoot>
         </Modal>
 
         {/* Repeat Range Modal */}
         <Modal visible={rangeModal} animationType="slide" transparent>
-          <View style={styles.modalOverlay}>
-            <View style={styles.modal}>
-              <Text style={styles.modalTitle}>{t.setRepeatRange}</Text>
-              <View style={styles.rangePicker}>
-                <Text style={{ color: '#FFFFFF' }}>From Ayah:</Text>
-                <TouchableOpacity onPress={() => setTempStart(Math.max(1, tempStart - 1))}>
-                  <Text style={styles.rangeBtn}>−</Text>
-                </TouchableOpacity>
-                <Text style={styles.rangeNumber}>{tempStart}</Text>
-                <TouchableOpacity onPress={() => setTempStart(Math.min(surah.verses_count, tempStart + 1))}>
-                  <Text style={styles.rangeBtn}>+</Text>
-                </TouchableOpacity>
-              </View>
-              <View style={styles.rangePicker}>
-                <Text style={{ color: '#FFFFFF' }}>To Ayah:</Text>
-                <TouchableOpacity onPress={() => setTempEnd(Math.max(tempStart, tempEnd - 1))}>
-                  <Text style={styles.rangeBtn}>−</Text>
-                </TouchableOpacity>
-                <Text style={styles.rangeNumber}>{tempEnd}</Text>
-                <TouchableOpacity onPress={() => setTempEnd(Math.min(surah.verses_count, tempEnd + 1))}>
-                  <Text style={styles.rangeBtn}>+</Text>
-                </TouchableOpacity>
-              </View>
-              <View style={styles.rangeActions}>
-                <TouchableOpacity onPress={() => { setRepeatMode('none'); setRangeModal(false); }}>
-                  <Text style={styles.rangeActionBtn}>{t.noRepeat}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => { setRepeatMode('single'); setRangeModal(false); }}>
-                  <Text style={styles.rangeActionBtn}>{t.repeatSingle}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => {
-                  setRepeatRange(tempStart, tempEnd);
-                  setRepeatMode('range');
-                  setRangeModal(false);
-                }}>
-                  <Text style={[styles.rangeActionBtn, { color: '#27ae60' }]}>{t.repeatRange}</Text>
-                </TouchableOpacity>
+          <DirectionRoot>
+            <View style={styles.modalOverlay}>
+              <View style={styles.modal}>
+                <Text style={styles.modalTitle}>{t.setRepeatRange}</Text>
+                <View style={styles.rangePicker}>
+                  <Text style={{ color: '#FFFFFF' }}>{t.fromAyah}</Text>
+                  <TouchableOpacity onPress={() => setTempStart(Math.max(1, tempStart - 1))}>
+                    <Text style={styles.rangeBtn}>−</Text>
+                  </TouchableOpacity>
+                  <Text style={styles.rangeNumber}>{tempStart}</Text>
+                  <TouchableOpacity onPress={() => setTempStart(Math.min(surah.verses_count, tempStart + 1))}>
+                    <Text style={styles.rangeBtn}>+</Text>
+                  </TouchableOpacity>
+                </View>
+                <View style={styles.rangePicker}>
+                  <Text style={{ color: '#FFFFFF' }}>{t.toAyah}</Text>
+                  <TouchableOpacity onPress={() => setTempEnd(Math.max(tempStart, tempEnd - 1))}>
+                    <Text style={styles.rangeBtn}>−</Text>
+                  </TouchableOpacity>
+                  <Text style={styles.rangeNumber}>{tempEnd}</Text>
+                  <TouchableOpacity onPress={() => setTempEnd(Math.min(surah.verses_count, tempEnd + 1))}>
+                    <Text style={styles.rangeBtn}>+</Text>
+                  </TouchableOpacity>
+                </View>
+                <View style={styles.rangeActions}>
+                  <TouchableOpacity onPress={() => { setRepeatMode('none'); setRangeModal(false); }}>
+                    <Text style={styles.rangeActionBtn}>{t.noRepeat}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => { setRepeatMode('single'); setRangeModal(false); }}>
+                    <Text style={styles.rangeActionBtn}>{t.repeatSingle}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => {
+                    setRepeatRange(tempStart, tempEnd);
+                    setRepeatMode('range');
+                    setRangeModal(false);
+                  }}>
+                    <Text style={[styles.rangeActionBtn, { color: '#27ae60' }]}>{t.repeatRange}</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             </View>
-          </View>
+          </DirectionRoot>
         </Modal>
 
         <AskAyahModal
@@ -994,22 +1007,24 @@ export default function SurahScreen({ route }: any) {
         />
 
         <Modal visible={shareAyah !== null} animationType="slide" transparent onRequestClose={() => setShareAyah(null)}>
-          <View style={styles.modalOverlay}>
-            <View style={styles.shareModal}>
-              {shareAyah && (
-                <ShareAyahCard
-                  arabicText={shareAyah.arabicText}
-                  translation={shareAyah.translation}
-                  verseKey={shareAyah.verseKey}
-                  surahName={surah.name_simple}
-                  arabicFontFamily={arabicFontFamily}
-                />
-              )}
-              <TouchableOpacity style={styles.shareCloseBtn} onPress={() => setShareAyah(null)}>
-                <Text style={styles.shareCloseBtnText}>{t.close}</Text>
-              </TouchableOpacity>
+          <DirectionRoot>
+            <View style={styles.modalOverlay}>
+              <View style={styles.shareModal}>
+                {shareAyah && (
+                  <ShareAyahCard
+                    arabicText={shareAyah.arabicText}
+                    translation={shareAyah.translation}
+                    verseKey={shareAyah.verseKey}
+                    surahName={lang === 'ar' ? surah.name_arabic : surah.name_simple}
+                    arabicFontFamily={arabicFontFamily}
+                  />
+                )}
+                <TouchableOpacity style={styles.shareCloseBtn} onPress={() => setShareAyah(null)}>
+                  <Text style={styles.shareCloseBtnText}>{t.close}</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
+          </DirectionRoot>
         </Modal>
       </View>
     </GlassBackground>
@@ -1017,8 +1032,12 @@ export default function SurahScreen({ route }: any) {
 }
 
 const styles = StyleSheet.create({
+  surahHeader: { alignItems: 'center', paddingHorizontal: 20, paddingBottom: 10 },
+  surahTitle: { fontSize: 30, color: UI_COLORS.white },
+  surahSubtitle: { fontSize: 13, color: UI_COLORS.textMuted, marginTop: 2 },
+  surahDescription: { fontSize: 14, lineHeight: 22, color: UI_COLORS.textMuted, textAlign: 'center', marginTop: 8 },
+  surahMore: { fontSize: 13, color: UI_COLORS.tabActive, marginTop: 6 },
   container: { flex: 1 },
-  introTile: { marginBottom: 8 },
   controlsBar: {
     flexDirection: 'row',
     backgroundColor: 'rgba(255,255,255,0.08)',
@@ -1094,6 +1113,7 @@ const styles = StyleSheet.create({
   ayahText: {
     lineHeight: 56,
     textAlign: 'right',
+    direction: 'ltr', // keeps this side fixed when the app is right-to-left
     writingDirection: 'rtl',
     color: UI_COLORS.text,
     fontSize: 24,
@@ -1165,6 +1185,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 24,
     textAlign: 'left',
+    direction: 'ltr', // keeps this side fixed when the app is right-to-left
     color: 'rgba(255,255,255,0.8)',
     marginTop: 8,
   },
@@ -1200,6 +1221,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 22,
     textAlign: 'right',
+    direction: 'ltr', // keeps this side fixed when the app is right-to-left
     color: UI_COLORS.text,
     marginTop: 8,
     backgroundColor: 'rgba(255,255,255,0.06)',
@@ -1230,6 +1252,7 @@ const styles = StyleSheet.create({
   },
   surahInfoIcon: {
     fontSize: 14,
+    color: UI_COLORS.textMuted,
   },
   surahInfoText: {
     fontSize: 11,
@@ -1315,13 +1338,6 @@ const styles = StyleSheet.create({
   actionBarLabelAccent: {
     color: UI_COLORS.accent,
     fontWeight: '700',
-  },
-  tapHint: {
-    textAlign: 'center',
-    color: UI_COLORS.textLight,
-    fontSize: 14,
-    marginTop: 6,
-    letterSpacing: 3,
   },
   expandedContent: {
     marginTop: 10,

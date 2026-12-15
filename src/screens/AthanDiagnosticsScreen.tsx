@@ -11,7 +11,6 @@ import {
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
-import ScreenIntroTile from '../components/ScreenIntroTile';
 import {
   canScheduleExactAlarms,
   isIgnoringBatteryOptimizations,
@@ -471,11 +470,6 @@ export default function AthanDiagnosticsScreen({ route }: any) {
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <ScreenIntroTile
-          title="Athan Diagnostics"
-          description="This view helps you verify exact athan schedules on-device, compare expected prayer triggers, and inspect Android channel configuration."
-          style={styles.introTile}
-        />
 
         <View style={styles.statusCard}>
           <Text style={styles.statusTitle}>Current Context</Text>
@@ -658,10 +652,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingBottom: 36,
-  },
-  introTile: {
-    marginHorizontal: 0,
-    marginBottom: 12,
   },
   statusCard: {
     backgroundColor: UI_COLORS.surface,

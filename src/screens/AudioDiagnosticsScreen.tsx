@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
-import ScreenIntroTile from '../components/ScreenIntroTile';
 import { getAudioTrace, clearAudioTrace, type AudioDebugEvent } from '../services/audioDebugService';
 
 // Hidden screen — not linked from any visible menu. Reached only via a
@@ -22,11 +21,6 @@ export default function AudioDiagnosticsScreen() {
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <ScreenIntroTile
-          title="Audio Diagnostics"
-          description="Recent playback events for per-ayah and surah audio, newest first. Hidden screen — not part of normal navigation."
-          style={styles.introTile}
-        />
 
         <View style={styles.actionsRow}>
           <TouchableOpacity style={styles.refreshButton} onPress={load}>
@@ -68,7 +62,6 @@ export default function AudioDiagnosticsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: UI_COLORS.background },
   scrollContent: { paddingHorizontal: 16, paddingBottom: 36 },
-  introTile: { marginHorizontal: 0, marginBottom: 12 },
   actionsRow: {
     flexDirection: 'row',
     gap: 10,

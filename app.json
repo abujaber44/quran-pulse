@@ -51,7 +51,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#060b16"
       },
       "package": "com.quranpulse.app",
       "versionCode": 2,
@@ -103,13 +103,13 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash.png",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#060b16",
           "resizeMode": "contain",
           "ios": {
             "enableFullScreenImage_legacy": true
           },
           "android": {
-            "imageWidth": 192
+            "imageWidth": 240
           }
         }
       ],

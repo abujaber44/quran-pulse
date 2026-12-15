@@ -31,11 +31,13 @@ import { useThemedAlert } from '../context/ThemedAlertContext';
 import { resolveArabicFontFamily } from '../theme/fonts';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 import { UI_GLASS } from '../theme/ui';
+import LinkRows from '../components/LinkRows';
+import { ASK_ENABLED } from '../config/features';
 import GlassBackground from '../components/GlassBackground';
-import ScreenIntroTile from '../components/ScreenIntroTile';
 import debounce from 'lodash.debounce';
 import { useLanguage } from '../i18n';
 import { normalizeArabicForSearch } from '../utils/arabicSearch';
+import Chevron from '../components/Chevron';
 
 export default function MemorizeUnderstandScreen({ navigation }: any) {
   const [surahs, setSurahs] = useState<Surah[]>([]);
@@ -155,6 +157,8 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
   // so the "no verses found" empty-state can never flash during the 800ms
   // debounce wait — before the request (cached or fresh) has even started.
   useEffect(() => {
+    // With Ask on, verse search by topic lives there; this box finds surahs
+    if (ASK_ENABLED) return;
     const trimmed = searchQuery.trim();
     if (trimmed.length < 2) {
       setIsSearching(false);
@@ -202,25 +206,24 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
 
   const renderBrowseSurah = ({ item }: { item: Surah }) => (
     <TouchableOpacity
-      style={styles.surahCard}
+      style={styles.surahRow}
       onPress={() => navigateToSurah(item)}
+      accessibilityRole="button"
     >
-      <View style={styles.surahInfo}>
-        <Text style={styles.surahNumber}>{item.id}</Text>
-        <View>
-          <Text style={styles.surahNameEnglish}>{item.name_simple}</Text>
-          <Text
-            style={[
-              styles.surahNameArabic,
-              { fontSize: arabicNameFontSize },
-              arabicFontFamily ? { fontFamily: arabicFontFamily } : null,
-            ]}
-          >
-            {item.name_arabic}
-          </Text>
-        </View>
+      <Text style={styles.surahNumber}>{item.id}</Text>
+      <View style={styles.surahNames}>
+        {lang !== 'ar' && <Text style={styles.surahNameEnglish}>{item.name_simple}</Text>}
+        <Text style={styles.versesCount}>{item.verses_count} {t.verses}</Text>
       </View>
-      <Text style={styles.versesCount}>{item.verses_count} {t.verses}</Text>
+      <Text
+        style={[
+          styles.surahNameArabic,
+          { fontSize: arabicNameFontSize },
+          arabicFontFamily ? { fontFamily: arabicFontFamily } : null,
+        ]}
+      >
+        {item.name_arabic}
+      </Text>
     </TouchableOpacity>
   );
 
@@ -254,7 +257,7 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
           {item.translation}
         </Text>
         <View style={styles.relevanceWrap}>
-          <Text style={styles.relevanceLabel}>✦ </Text>
+          <Text style={styles.relevanceLabel}><Ionicons name="sparkles" size={12} /> </Text>
           <Text style={styles.relevanceText}>
             {item.relevance}
           </Text>
@@ -294,12 +297,13 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
     <GlassBackground isDark={isDark}>
       <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
       <View style={styles.container}>
-        <ScreenIntroTile
-          title={t.memorizeTitle}
-          subtitle={t.memorizeSubtitle}
-          description={t.memorizeDescription}
-          isDark={isDark}
-          style={styles.introTile}
+
+        <LinkRows
+          style={styles.shortcuts}
+          rows={[
+            { key: 'listen', icon: 'headset-outline', label: t.listenToQuran, onPress: () => (navigation as any).navigate('QuranPlayer') },
+            { key: 'bookmarks', icon: 'bookmark-outline', label: t.myBookmarks, onPress: () => (navigation as any).navigate('Bookmarks') },
+          ]}
         />
 
         <View style={styles.tabBar}>
@@ -328,14 +332,14 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
               activeOpacity={0.8}
               onPress={() => setQuizVisible(true)}
             >
-              <Text style={styles.practiceRowText}>✏️ {t.takeQuiz}</Text>
+              <Text style={styles.practiceRowText}><Ionicons name="create-outline" size={15} /> {t.takeQuiz}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.practiceRowButton}
               activeOpacity={0.8}
               onPress={() => setPracticeVisible(true)}
             >
-              <Text style={styles.practiceRowText}>🎙 {t.practice}</Text>
+              <Text style={styles.practiceRowText}><Ionicons name="mic-outline" size={15} /> {t.practice}</Text>
               {dueReviewCount > 0 && (
                 <View style={styles.practiceBadge}>
                   <Text style={styles.practiceBadgeText}>{dueReviewCount}</Text>
@@ -350,7 +354,7 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
             <View style={styles.searchWrapper}>
               <TextInput
                 style={styles.searchInput}
-                placeholder={t.searchPlaceholder}
+                placeholder={ASK_ENABLED ? t.surahSearchPlaceholder : t.searchPlaceholder}
                 placeholderTextColor="rgba(255,255,255,0.35)"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -392,7 +396,7 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
                 {savedBookmark?.ayahNumber ? ` · ${t.ayah} ${savedBookmark.ayahNumber}` : ''}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.3)" />
+            <Chevron size={18} color="rgba(255,255,255,0.3)" />
           </TouchableOpacity>
         ) : null}
 
@@ -437,34 +441,27 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
               surahNameMatches.length > 0 ? (
                 <View style={styles.surahMatchSection}>
                   {surahNameMatches.map((surah) => (
-                    <TouchableOpacity
-                      key={`surah-match-${surah.id}`}
-                      style={styles.surahCard}
-                      onPress={() => navigateToSurah(surah)}
-                    >
-                      <View style={styles.surahInfo}>
-                        <Text style={styles.surahNumber}>{surah.id}</Text>
-                        <View>
-                          <Text style={styles.surahNameEnglish}>{surah.name_simple}</Text>
-                          <Text
-                            style={[
-                              styles.surahNameArabic,
-                              { fontSize: arabicNameFontSize },
-                              arabicFontFamily ? { fontFamily: arabicFontFamily } : null,
-                            ]}
-                          >
-                            {surah.name_arabic}
-                          </Text>
-                        </View>
-                      </View>
-                      <Text style={styles.surahMatchBadge}>{t.surahTab} →</Text>
-                    </TouchableOpacity>
+                    <React.Fragment key={`surah-match-${surah.id}`}>
+                      {renderBrowseSurah({ item: surah })}
+                    </React.Fragment>
                   ))}
                 </View>
               ) : undefined
             }
+            ListFooterComponent={
+              ASK_ENABLED && searchQuery.trim().length >= 2 ? (
+                <LinkRows
+                  rows={[{
+                    key: 'find',
+                    icon: 'sparkles-outline',
+                    label: t.findInAsk,
+                    onPress: () => (navigation as any).navigate('Ask', { mode: 'find', query: searchQuery.trim(), nonce: Date.now() }),
+                  }]}
+                />
+              ) : undefined
+            }
             ListEmptyComponent={
-              !isSearching && !searchError && surahNameMatches.length === 0 ? (
+              !ASK_ENABLED && !isSearching && !searchError && surahNameMatches.length === 0 ? (
                 <Text style={styles.emptyText}>
                   {searchQuery.trim().length < 2
                     ? t.minCharsSearch
@@ -488,7 +485,7 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
               const lastAyahStr = juz.verse_mapping[String(lastSurahId)];
               const lastAyah = lastAyahStr ? Number(lastAyahStr.split('-')[1]) : undefined;
               const rangeText = firstSurah && lastSurah
-                ? `${firstSurah.name_simple} ${firstAyah} — ${lastSurah.name_simple} ${lastAyah ?? ''}`
+                ? `${lang === 'ar' ? firstSurah.name_arabic : firstSurah.name_simple} ${firstAyah} — ${lang === 'ar' ? lastSurah.name_arabic : lastSurah.name_simple} ${lastAyah ?? ''}`
                 : '';
               return (
                 <TouchableOpacity
@@ -514,7 +511,7 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
             contentContainerStyle={styles.list}
             showsVerticalScrollIndicator={false}
             ListHeaderComponent={
-              searchHistory.length > 0 ? (
+              !ASK_ENABLED && searchHistory.length > 0 ? (
                 <View style={styles.historySection}>
                   <View style={styles.historyHeader}>
                     <Text style={styles.historyTitle}>{t.recentSearches}</Text>
@@ -563,9 +560,23 @@ export default function MemorizeUnderstandScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
+  surahRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: 14,
+    marginVertical: 3,
+    borderRadius: UI_RADII.sm,
+    backgroundColor: UI_COLORS.card,
+  },
+  surahNumber: { width: 34, textAlign: 'center', fontSize: 15, fontWeight: '700', color: UI_COLORS.accent },
+  surahNames: { flex: 1 },
+  surahNameEnglish: { fontSize: 15, color: UI_COLORS.white, fontWeight: '600' },
+  surahNameArabic: { fontSize: 22, color: UI_COLORS.white },
+  versesCount: { fontSize: 12, color: UI_COLORS.textMuted },
   safeArea: { flex: 1 },
   container: { flex: 1 },
-  introTile: { marginBottom: 12 },
   searchContainer: {
     paddingHorizontal: 16,
     paddingBottom: 12,
@@ -679,21 +690,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     paddingHorizontal: 16,
   },
+  shortcuts: { marginHorizontal: 16, marginTop: 8, marginBottom: 12 },
   list: { paddingHorizontal: 16, paddingBottom: 22 },
-  surahCard: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    padding: 20,
-    marginVertical: 8,
-    borderRadius: UI_RADII.lg,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    borderLeftWidth: 5,
-    borderLeftColor: UI_COLORS.primary,
-    ...UI_SHADOWS.card,
-  },
   searchResultCard: {
     backgroundColor: 'rgba(255,255,255,0.08)',
     padding: 16,
@@ -707,23 +705,6 @@ const styles = StyleSheet.create({
   surahMatchSection: {
     marginBottom: 4,
   },
-  surahMatchBadge: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: UI_COLORS.accent,
-  },
-  surahInfo: { flexDirection: 'row', alignItems: 'center' },
-  surahNumber: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: UI_COLORS.accent,
-    marginRight: 20,
-    width: 50,
-    textAlign: 'center',
-  },
-  surahNameEnglish: { fontSize: 16, color: UI_COLORS.text, fontWeight: '600' },
-  surahNameArabic: { fontSize: 24, color: UI_COLORS.text, marginTop: 4 },
-  versesCount: { fontSize: 14, color: UI_COLORS.textMuted },
   resultBadgeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

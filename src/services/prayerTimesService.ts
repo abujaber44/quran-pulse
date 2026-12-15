@@ -28,6 +28,12 @@ export type PrayerScheduleDay = {
   /** yyyy-mm-dd local key — Dates don't survive JSON caching */
   dateKey: string;
   timings: PrayerTimings;
+  /**
+   * The moment of each prayer (epoch ms). `timings` is only a clock time on
+   * this phone, so for a city in a faraway time zone it cannot say which day
+   * a prayer falls on. Missing from schedules cached by older versions.
+   */
+  at?: Partial<Record<PrayerName, number>>;
   hijriDate?: string; // e.g. "15 Muharram 1448"
   hijriDateAr?: string;
 };
@@ -139,6 +145,48 @@ export const parsePrayerTime = (raw: string): { hour: number; minute: number } |
   return { hour, minute };
 };
 
+/** When a prayer in the schedule happens, or null if the day has no such time. */
+export const prayerInstant = (day: PrayerScheduleDay, name: PrayerName): Date | null => {
+  const saved = day.at?.[name];
+  if (saved !== undefined) return new Date(saved);
+  const parsed = parsePrayerTime(day.timings[name]);
+  return parsed ? dateKeyToLocalDate(day.dateKey, parsed.hour, parsed.minute) : null;
+};
+
+export interface PrayerMoment {
+  name: PrayerName;
+  at: Date;
+  dateKey: string;
+}
+
+/** The first prayer after `now` and the last one at or before it. */
+export const findPrayersAround = (
+  days: PrayerScheduleDay[],
+  now: Date
+): { next: PrayerMoment | null; previous: PrayerMoment | null } => {
+  let next: PrayerMoment | null = null;
+  let previous: PrayerMoment | null = null;
+
+  for (const day of days) {
+    for (const name of PRAYER_NAMES) {
+      const at = prayerInstant(day, name);
+      if (!at) continue;
+      if (at <= now) {
+        if (!previous || at > previous.at) previous = { name, at, dateKey: day.dateKey };
+      } else if (!next || at < next.at) {
+        next = { name, at, dateKey: day.dateKey };
+      }
+    }
+  }
+
+  return { next, previous };
+};
+
+/** Today onward, plus an earlier day that still has a prayer to come. */
+const isStillNeeded = (day: PrayerScheduleDay, now: Date): boolean =>
+  day.dateKey >= toLocalDateKey(now) ||
+  Object.values(day.at ?? {}).some((instant) => instant > now.getTime());
+
 const extractTimings = (rawTimings: any): PrayerTimings | null => {
   if (!rawTimings || typeof rawTimings !== 'object') return null;
 
@@ -173,9 +221,8 @@ const readScheduleCache = async (city: string, methodId: number): Promise<Prayer
     const parsed = JSON.parse(raw) as CachedSchedule;
     if (!Array.isArray(parsed.days)) return [];
 
-    // Only days from today onward are useful
-    const todayKey = toLocalDateKey(new Date());
-    return parsed.days.filter((day) => day.dateKey >= todayKey);
+    const now = new Date();
+    return parsed.days.filter((day) => isStillNeeded(day, now));
   } catch {
     return [];
   }
@@ -211,29 +258,15 @@ export async function getNextPrayerFromCache(now: Date = new Date()): Promise<Ne
     const days = await readScheduleCache(city, methodId);
     if (days.length === 0) return null;
 
-    let next: { name: PrayerName; at: Date } | null = null;
-    let previousAt: Date | null = null;
-    let previousName: PrayerName | null = null;
-
-    for (const day of days) {
-      for (const name of PRAYER_NAMES) {
-        const parsed = parsePrayerTime(day.timings[name]);
-        if (!parsed) continue;
-        const at = dateKeyToLocalDate(day.dateKey, parsed.hour, parsed.minute);
-        if (at <= now) {
-          if (!previousAt || at > previousAt) {
-            previousAt = at;
-            previousName = name;
-          }
-        } else if (!next || at < next.at) {
-          next = { name, at };
-        }
-      }
-      if (next) break;
-    }
-
+    const { next, previous } = findPrayersAround(days, now);
     if (!next) return null;
-    return { ...next, previousAt, previousName, city };
+    return {
+      name: next.name,
+      at: next.at,
+      previousAt: previous?.at ?? null,
+      previousName: previous?.name ?? null,
+      city,
+    };
   } catch {
     return null;
   }
@@ -312,7 +345,15 @@ const computeDay = (
   const timings = extractTimings(raw);
   if (!timings) return null;
 
-  return { dateKey: toLocalDateKey(targetDate), timings };
+  const at = {
+    Fajr: today.fajr.getTime(),
+    Dhuhr: today.dhuhr.getTime(),
+    Asr: today.asr.getTime(),
+    Maghrib: today.maghrib.getTime(),
+    Isha: today.isha.getTime(),
+  };
+
+  return { dateKey: toLocalDateKey(targetDate), timings, at };
 };
 
 /**
@@ -384,7 +425,11 @@ export async function fetchPrayerScheduleWindow(
     return { days: cached, fromCache: true, unresolvedCity: cached.length === 0 };
   }
 
-  const computed = computePrayerScheduleWindow(coordinates, methodId, startDate, days);
+  // Yesterday too: west of the phone, some of its prayers may still be ahead
+  const yesterday = new Date(startDate);
+  yesterday.setDate(startDate.getDate() - 1);
+  const computed = computePrayerScheduleWindow(coordinates, methodId, yesterday, days + 1)
+    .filter((day) => isStillNeeded(day, startDate));
   if (computed.length === 0) {
     const cached = await readScheduleCache(cityName, methodId);
     return { days: cached, fromCache: true, unresolvedCity: false };

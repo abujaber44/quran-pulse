@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
     backgroundColor: UI_COLORS.background,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 12,
+    marginStart: 12,
   },
   closeText: {
     fontSize: 16,

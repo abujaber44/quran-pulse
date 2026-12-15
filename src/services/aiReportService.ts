@@ -1,6 +1,7 @@
 const AI_API_BASE = process.env.EXPO_PUBLIC_AI_API_URL ?? 'http://localhost:3000';
 
 export type AiFeature =
+  | 'ask'
   | 'ask-ayah'
   | 'miracle'
   | 'search'

@@ -26,6 +26,9 @@ import { useLanguage } from '../i18n';
 import ReportAiButton from './ReportAiButton';
 import { useSettings } from '../context/SettingsContext';
 import { resolveArabicFontFamily } from '../theme/fonts';
+import { Ionicons } from '@expo/vector-icons';
+import DirectionRoot from './DirectionRoot';
+import { ltr } from '../utils/ltr';
 
 interface MemorizationQuizModalProps {
   visible: boolean;
@@ -249,246 +252,248 @@ export default function MemorizationQuizModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.container}>
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>{t.aiMemorizationCoach}</Text>
-            <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
-              <Text style={styles.closeText}>✕</Text>
-            </TouchableOpacity>
-          </View>
+      <DirectionRoot>
+        <SafeAreaView style={styles.safeArea}>
+          <View style={styles.container}>
+            <View style={styles.header}>
+              <Text style={styles.headerTitle}>{t.aiMemorizationCoach}</Text>
+              <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
+                <Text style={styles.closeText}><Ionicons name="close" size={20} /></Text>
+              </TouchableOpacity>
+            </View>
 
-          <ScrollView contentContainerStyle={styles.content}>
-            {state === 'setup' && (
-              <View>
-                <Text style={styles.setupTitle}>{t.quizSetupTitle}</Text>
+            <ScrollView contentContainerStyle={styles.content}>
+              {state === 'setup' && (
+                <View>
+                  <Text style={styles.setupTitle}>{t.quizSetupTitle}</Text>
 
-                {bookmarks.length > 0 && (
-                  <TouchableOpacity
-                    style={styles.scopeCard}
-                    activeOpacity={0.8}
-                    onPress={() => void startQuiz('bookmarks')}
-                  >
-                    <Text style={styles.scopeCardTitle}>📌 {t.quizMyBookmarks}</Text>
-                    <Text style={styles.scopeCardHint}>{t.quizBookmarksHint}</Text>
-                  </TouchableOpacity>
-                )}
-
-                <Text style={styles.setupDivider}>{t.quizChooseScope}</Text>
-
-                <View style={styles.pickerTabs}>
-                  <TouchableOpacity
-                    style={[styles.pickerTab, pickerMode === 'surah' && styles.pickerTabActive]}
-                    onPress={() => setPickerMode('surah')}
-                  >
-                    <Text style={[styles.pickerTabText, pickerMode === 'surah' && styles.pickerTabTextActive]}>
-                      {t.surahTab}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.pickerTab, pickerMode === 'juz' && styles.pickerTabActive]}
-                    onPress={() => setPickerMode('juz')}
-                  >
-                    <Text style={[styles.pickerTabText, pickerMode === 'juz' && styles.pickerTabTextActive]}>
-                      {t.juz}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {pickerMode === 'surah' ? (
-                  <ScrollView style={styles.surahList} nestedScrollEnabled>
-                    {surahs.map((surah: any) => {
-                      const id = Number(surah.id);
-                      const isSelected = selectedSurahId === id;
-                      return (
-                        <TouchableOpacity
-                          key={id}
-                          style={[styles.surahRow, isSelected && styles.surahRowActive]}
-                          onPress={() => setSelectedSurahId(id)}
-                        >
-                          <Text style={[styles.surahRowText, isSelected && styles.surahRowTextActive]}>
-                            {id}. {lang === 'ar' ? surah.name_arabic : surah.name_simple}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                ) : (
-                  <View style={styles.juzGrid}>
-                    {Array.from({ length: 30 }, (_, i) => i + 1).map((juzNumber) => {
-                      const isSelected = selectedJuz === juzNumber;
-                      return (
-                        <TouchableOpacity
-                          key={juzNumber}
-                          style={[styles.juzPill, isSelected && styles.juzPillActive]}
-                          onPress={() => setSelectedJuz(juzNumber)}
-                        >
-                          <Text style={[styles.juzPillText, isSelected && styles.juzPillTextActive]}>
-                            {juzNumber}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                )}
-
-                <TouchableOpacity
-                  style={[
-                    styles.startButton,
-                    !(pickerMode === 'surah' ? selectedSurahId : selectedJuz) && styles.startButtonDisabled,
-                  ]}
-                  disabled={!(pickerMode === 'surah' ? selectedSurahId : selectedJuz)}
-                  onPress={() => void startQuiz(pickerMode)}
-                >
-                  <Text style={styles.startButtonText}>{t.startQuiz}</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {state === 'loading' && (
-              <View style={styles.centeredState}>
-                <ActivityIndicator size="large" color={UI_COLORS.primary} />
-                <Text style={styles.stateText}>{t.generatingQuiz}</Text>
-              </View>
-            )}
-
-            {state === 'error' && (
-              <View style={styles.centeredState}>
-                <Text style={styles.errorText}>{errorMessage}</Text>
-                <TouchableOpacity style={styles.retryButton} onPress={retryQuiz}>
-                  <Text style={styles.retryButtonText}>{t.retry}</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {(state === 'question' || state === 'feedback') && currentQuestion && (
-              <View>
-                <View style={styles.progressRow}>
-                  <Text style={styles.progressText}>
-                    {t.question} {currentIndex + 1} {t.of} {questions.length}
-                  </Text>
-                  <Text style={styles.scoreText}>
-                    {correctCount}/{results.length} {t.correct}
-                  </Text>
-                </View>
-
-                <View style={styles.questionCard}>
-                  <Text style={styles.questionType}>
-                    {currentQuestion.type === 'identify_surah'
-                      ? t.identifySurah
-                      : currentQuestion.type === 'next_ayah'
-                        ? t.whatComesNext
-                        : currentQuestion.type === 'correct_wording'
-                          ? t.chooseWording
-                          : t.fillInBlank}
-                  </Text>
-                  <Text style={styles.questionPrompt}>{currentQuestion.prompt}</Text>
-                  {currentQuestion.ayahText ? (
-                    <Text
-                      style={[
-                        styles.questionAyah,
-                        arabicFontFamily ? { fontFamily: arabicFontFamily } : null,
-                      ]}
+                  {bookmarks.length > 0 && (
+                    <TouchableOpacity
+                      style={styles.scopeCard}
+                      activeOpacity={0.8}
+                      onPress={() => void startQuiz('bookmarks')}
                     >
-                      {currentQuestion.ayahText}
-                    </Text>
-                  ) : null}
-                </View>
+                      <Text style={styles.scopeCardTitle}><Ionicons name="bookmark-outline" size={15} /> {t.quizMyBookmarks}</Text>
+                      <Text style={styles.scopeCardHint}>{t.quizBookmarksHint}</Text>
+                    </TouchableOpacity>
+                  )}
 
-                <View style={styles.optionsWrap}>
-                  {currentQuestion.options.map((option) => {
-                    const isSelected = selectedAnswer === option;
-                    const isCorrect = option === currentQuestion.correctAnswer;
-                    const showResult = state === 'feedback';
+                  <Text style={styles.setupDivider}>{t.quizChooseScope}</Text>
 
-                    return (
-                      <TouchableOpacity
-                        key={option}
-                        style={[
-                          styles.optionButton,
-                          showResult && isCorrect && styles.optionCorrect,
-                          showResult && isSelected && !isCorrect && styles.optionWrong,
-                        ]}
-                        onPress={() => handleAnswer(option)}
-                        disabled={state === 'feedback'}
-                      >
-                        <Text
-                          style={[
-                            styles.optionText,
-                            showResult && isCorrect && styles.optionTextCorrect,
-                            showResult && isSelected && !isCorrect && styles.optionTextWrong,
-                          ]}
-                        >
-                          {option}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                <ReportAiButton
-                  feature="quiz"
-                  content={[currentQuestion.prompt, currentQuestion.ayahText, ...currentQuestion.options].join('\n')}
-                />
-
-                {state === 'feedback' && (
-                  <View style={styles.feedbackWrap}>
-                    <Text style={styles.feedbackText}>
-                      {selectedAnswer === currentQuestion.correctAnswer
-                        ? `✅ ${t.correctAnswer}`
-                        : `❌ ${t.incorrectAnswer} ${currentQuestion.correctAnswer}`}
-                    </Text>
-                    <Text style={styles.feedbackVerse}>
-                      {t.verse}: {currentQuestion.verseKey}
-                    </Text>
-                    <TouchableOpacity style={styles.nextButton} onPress={handleNext}>
-                      <Text style={styles.nextButtonText}>
-                        {currentIndex + 1 < questions.length ? t.nextQuestion : t.seeResults}
+                  <View style={styles.pickerTabs}>
+                    <TouchableOpacity
+                      style={[styles.pickerTab, pickerMode === 'surah' && styles.pickerTabActive]}
+                      onPress={() => setPickerMode('surah')}
+                    >
+                      <Text style={[styles.pickerTabText, pickerMode === 'surah' && styles.pickerTabTextActive]}>
+                        {t.surahTab}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.pickerTab, pickerMode === 'juz' && styles.pickerTabActive]}
+                      onPress={() => setPickerMode('juz')}
+                    >
+                      <Text style={[styles.pickerTabText, pickerMode === 'juz' && styles.pickerTabTextActive]}>
+                        {t.juz}
                       </Text>
                     </TouchableOpacity>
                   </View>
-                )}
-              </View>
-            )}
 
-            {state === 'summary' && (
-              <View style={styles.centeredState}>
-                <Text style={styles.summaryTitle}>{t.quizComplete}</Text>
-                <View style={styles.scoreCard}>
-                  <Text style={styles.scoreBig}>
-                    {correctCount}/{questions.length}
-                  </Text>
-                  <Text style={styles.scoreLabel}>
-                    {correctCount === questions.length
-                      ? t.perfectScore
-                      : correctCount >= questions.length * 0.7
-                        ? t.greatJob
-                        : t.keepPracticing}
-                  </Text>
+                  {pickerMode === 'surah' ? (
+                    <ScrollView style={styles.surahList} nestedScrollEnabled>
+                      {surahs.map((surah: any) => {
+                        const id = Number(surah.id);
+                        const isSelected = selectedSurahId === id;
+                        return (
+                          <TouchableOpacity
+                            key={id}
+                            style={[styles.surahRow, isSelected && styles.surahRowActive]}
+                            onPress={() => setSelectedSurahId(id)}
+                          >
+                            <Text style={[styles.surahRowText, isSelected && styles.surahRowTextActive]}>
+                              {id}. {lang === 'ar' ? surah.name_arabic : surah.name_simple}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  ) : (
+                    <View style={styles.juzGrid}>
+                      {Array.from({ length: 30 }, (_, i) => i + 1).map((juzNumber) => {
+                        const isSelected = selectedJuz === juzNumber;
+                        return (
+                          <TouchableOpacity
+                            key={juzNumber}
+                            style={[styles.juzPill, isSelected && styles.juzPillActive]}
+                            onPress={() => setSelectedJuz(juzNumber)}
+                          >
+                            <Text style={[styles.juzPillText, isSelected && styles.juzPillTextActive]}>
+                              {juzNumber}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  )}
+
+                  <TouchableOpacity
+                    style={[
+                      styles.startButton,
+                      !(pickerMode === 'surah' ? selectedSurahId : selectedJuz) && styles.startButtonDisabled,
+                    ]}
+                    disabled={!(pickerMode === 'surah' ? selectedSurahId : selectedJuz)}
+                    onPress={() => void startQuiz(pickerMode)}
+                  >
+                    <Text style={styles.startButtonText}>{t.startQuiz}</Text>
+                  </TouchableOpacity>
                 </View>
+              )}
 
-                {results.filter((r) => !r.correct).length > 0 && (
-                  <View style={styles.weakArea}>
-                    <Text style={styles.weakTitle}>{t.reviewVerses}</Text>
-                    {[...new Set(results.filter((r) => !r.correct).map((r) => r.verseKey))].map((vk) => (
-                        <Text key={vk} style={styles.weakVerse}>
-                          • {vk}
-                        </Text>
-                      ))}
+              {state === 'loading' && (
+                <View style={styles.centeredState}>
+                  <ActivityIndicator size="large" color={UI_COLORS.primary} />
+                  <Text style={styles.stateText}>{t.generatingQuiz}</Text>
+                </View>
+              )}
+
+              {state === 'error' && (
+                <View style={styles.centeredState}>
+                  <Text style={styles.errorText}>{errorMessage}</Text>
+                  <TouchableOpacity style={styles.retryButton} onPress={retryQuiz}>
+                    <Text style={styles.retryButtonText}>{t.retry}</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {(state === 'question' || state === 'feedback') && currentQuestion && (
+                <View>
+                  <View style={styles.progressRow}>
+                    <Text style={styles.progressText}>
+                      {t.question} {currentIndex + 1} {t.of} {questions.length}
+                    </Text>
+                    <Text style={styles.scoreText}>
+                      {ltr(`${correctCount}/${results.length}`)} {t.correct}
+                    </Text>
                   </View>
-                )}
 
-                <TouchableOpacity style={styles.retryButton} onPress={() => setState('setup')}>
-                  <Text style={styles.retryButtonText}>{t.takeAnotherQuiz}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.doneButton} onPress={handleClose}>
-                  <Text style={styles.doneButtonText}>{t.done}</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </ScrollView>
-        </View>
-      </SafeAreaView>
+                  <View style={styles.questionCard}>
+                    <Text style={styles.questionType}>
+                      {currentQuestion.type === 'identify_surah'
+                        ? t.identifySurah
+                        : currentQuestion.type === 'next_ayah'
+                          ? t.whatComesNext
+                          : currentQuestion.type === 'correct_wording'
+                            ? t.chooseWording
+                            : t.fillInBlank}
+                    </Text>
+                    <Text style={styles.questionPrompt}>{currentQuestion.prompt}</Text>
+                    {currentQuestion.ayahText ? (
+                      <Text
+                        style={[
+                          styles.questionAyah,
+                          arabicFontFamily ? { fontFamily: arabicFontFamily } : null,
+                        ]}
+                      >
+                        {currentQuestion.ayahText}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  <View style={styles.optionsWrap}>
+                    {currentQuestion.options.map((option) => {
+                      const isSelected = selectedAnswer === option;
+                      const isCorrect = option === currentQuestion.correctAnswer;
+                      const showResult = state === 'feedback';
+
+                      return (
+                        <TouchableOpacity
+                          key={option}
+                          style={[
+                            styles.optionButton,
+                            showResult && isCorrect && styles.optionCorrect,
+                            showResult && isSelected && !isCorrect && styles.optionWrong,
+                          ]}
+                          onPress={() => handleAnswer(option)}
+                          disabled={state === 'feedback'}
+                        >
+                          <Text
+                            style={[
+                              styles.optionText,
+                              showResult && isCorrect && styles.optionTextCorrect,
+                              showResult && isSelected && !isCorrect && styles.optionTextWrong,
+                            ]}
+                          >
+                            {option}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  <ReportAiButton
+                    feature="quiz"
+                    content={[currentQuestion.prompt, currentQuestion.ayahText, ...currentQuestion.options].join('\n')}
+                  />
+
+                  {state === 'feedback' && (
+                    <View style={styles.feedbackWrap}>
+                      <Text style={styles.feedbackText}>
+                        {selectedAnswer === currentQuestion.correctAnswer
+                          ? t.correctAnswer
+                          : `${t.incorrectAnswer} ${currentQuestion.correctAnswer}`}
+                      </Text>
+                      <Text style={styles.feedbackVerse}>
+                        {t.verse}: {currentQuestion.verseKey}
+                      </Text>
+                      <TouchableOpacity style={styles.nextButton} onPress={handleNext}>
+                        <Text style={styles.nextButtonText}>
+                          {currentIndex + 1 < questions.length ? t.nextQuestion : t.seeResults}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              )}
+
+              {state === 'summary' && (
+                <View style={styles.centeredState}>
+                  <Text style={styles.summaryTitle}>{t.quizComplete}</Text>
+                  <View style={styles.scoreCard}>
+                    <Text style={styles.scoreBig}>
+                      {ltr(`${correctCount}/${questions.length}`)}
+                    </Text>
+                    <Text style={styles.scoreLabel}>
+                      {correctCount === questions.length
+                        ? t.perfectScore
+                        : correctCount >= questions.length * 0.7
+                          ? t.greatJob
+                          : t.keepPracticing}
+                    </Text>
+                  </View>
+
+                  {results.filter((r) => !r.correct).length > 0 && (
+                    <View style={styles.weakArea}>
+                      <Text style={styles.weakTitle}>{t.reviewVerses}</Text>
+                      {[...new Set(results.filter((r) => !r.correct).map((r) => r.verseKey))].map((vk) => (
+                          <Text key={vk} style={styles.weakVerse}>
+                            • {vk}
+                          </Text>
+                        ))}
+                    </View>
+                  )}
+
+                  <TouchableOpacity style={styles.retryButton} onPress={() => setState('setup')}>
+                    <Text style={styles.retryButtonText}>{t.takeAnotherQuiz}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.doneButton} onPress={handleClose}>
+                    <Text style={styles.doneButtonText}>{t.done}</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </SafeAreaView>
+      </DirectionRoot>
     </Modal>
   );
 }
