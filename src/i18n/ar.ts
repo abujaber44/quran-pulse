@@ -583,6 +583,7 @@ export default {
   liveCountdown: 'العدّ التنازلي قبل الصلاة',
   liveCountdownDesc: 'يعرض عدًّا تنازليًا على شاشة القفل قبل 30 دقيقة من كل صلاة فُعّل أذانها. افتح التطبيق كل يوم تقريبًا لتبقى مجدولة.',
   liveCountdownBlocked: 'الأنشطة المباشرة متوقفة لتطبيق Quran Pulse. فعّلها من إعدادات التطبيق.',
+  liveCountdownBlockedAndroid: 'التحديثات المباشرة متوقفة لتطبيق Quran Pulse. فعّلها من إعدادات إشعارات التطبيق.',
   liveCountdownOn: 'العدّ التنازلي مفعّل',
   liveCountdownOff: 'العدّ التنازلي متوقف',
   fullAthanPlaying: 'يُرفع الأذان الآن',

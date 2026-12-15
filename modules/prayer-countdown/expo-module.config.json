@@ -1,6 +1,9 @@
 {
-  "platforms": ["apple"],
+  "platforms": ["apple", "android"],
   "apple": {
     "modules": ["PrayerCountdownModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.prayercountdown.PrayerCountdownModule"]
   }
 }

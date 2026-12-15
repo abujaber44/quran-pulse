@@ -19,7 +19,7 @@ jest.mock('./athanAlarmService', () => {
   };
 });
 jest.mock('./liveCountdownService', () => ({ scheduleLiveCountdowns: jest.fn(async () => 0) }));
-jest.mock('./prayerCountdownService', () => ({ schedulePrePrayerReminders: jest.fn() }));
+jest.mock('./legacyReminders', () => ({ removeLegacyPrePrayerReminders: jest.fn(async () => undefined) }));
 jest.mock('./islamicEventsService', () => ({ getHijriToday: jest.fn(), getHijriMonthName: jest.fn() }));
 jest.mock('@react-native-async-storage/async-storage', () => {
   const store = new Map<string, string>();

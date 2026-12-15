@@ -36,7 +36,6 @@ import { calculateDistanceToKaabaKm, calculateQiblaBearing, Coordinates } from '
 import { useLanguage } from '../i18n';
 import { SectionHeader } from '../components/ui';
 import { ltr } from '../utils/ltr';
-import { schedulePrePrayerReminders } from '../services/prayerCountdownService';
 import {
   cacheCityCoordinates,
   fetchNominatimSuggestions,
@@ -396,7 +395,6 @@ export default function PrayerTimesScreen({ navigation }: any) {
         // Saved first: a refresh on return to the app schedules from it
         await saveCity(cityName);
         await rescheduleAthan(prayerList, scheduleWindow);
-        void schedulePrePrayerReminders(prayerList);
 
         if (preferredCoordinates) {
           setCurrentCoordinates(preferredCoordinates);
@@ -457,7 +455,6 @@ export default function PrayerTimesScreen({ navigation }: any) {
     savePrayerPrefs(prefs);
 
     void rescheduleAthan(updated, prayerScheduleWindow);
-    void schedulePrePrayerReminders(updated);
   };
 
   const handleSelectSuggestion = (suggestedCity: string) => {

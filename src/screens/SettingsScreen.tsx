@@ -7,6 +7,7 @@ import {
   ScrollView,
   Switch,
   Linking,
+  Platform,
 } from 'react-native';
 import { useSettings } from '../context/SettingsContext';
 import { useThemedAlert } from '../context/ThemedAlertContext';
@@ -69,7 +70,7 @@ export default function SettingsScreen({ navigation }: any) {
   };
 
   const countdownSupported = isLiveCountdownSupported();
-  const [liveCountdown, setLiveCountdown] = useState(false);
+  const [liveCountdown, setLiveCountdown] = useState(Platform.OS === 'android');
   useEffect(() => {
     isLiveCountdownEnabled().then(setLiveCountdown);
   }, []);
@@ -321,12 +322,12 @@ export default function SettingsScreen({ navigation }: any) {
             </View>
           )}
 
-          {/* Lock Screen countdown: iOS 26+ only */}
+          {/* Lock Screen countdown: iOS 26+ and Android 16+ only */}
           {countdownSupported && (
             <View style={[styles.block, alarmSupported && styles.divider]}>
               {toggle(t.liveCountdown, t.liveCountdownDesc, liveCountdown, toggleLiveCountdown)}
               {liveCountdown && !isLiveCountdownAllowed() && (
-                <Text style={styles.warning}>{t.liveCountdownBlocked}</Text>
+                <Text style={styles.warning}>{Platform.OS === 'android' ? t.liveCountdownBlockedAndroid : t.liveCountdownBlocked}</Text>
               )}
             </View>
           )}

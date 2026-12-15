@@ -22,7 +22,7 @@ import {
   shouldRingAthanAsAlarm,
 } from './athanAlarmService';
 import { scheduleLiveCountdowns } from './liveCountdownService';
-import { schedulePrePrayerReminders } from './prayerCountdownService';
+import { removeLegacyPrePrayerReminders } from './legacyReminders';
 import {
   PRAYER_NAMES,
   fetchPrayerScheduleWindow,
@@ -123,8 +123,7 @@ export function refreshAthanSchedule(): Promise<void> {
     await setupAthanNotificationChannels();
     await replaceAthanNotifications(prayers, days, isStale);
 
-    const today = days[0].timings;
-    await schedulePrePrayerReminders(prayers.map((p) => ({ ...p, time: today[p.name] })));
+    await removeLegacyPrePrayerReminders().catch((error) => console.warn('Failed to remove old reminders:', error));
   });
 }
 

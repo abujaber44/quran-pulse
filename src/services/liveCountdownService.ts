@@ -1,7 +1,9 @@
-// iPhone Live Activity counting down to a prayer. Off unless the user turns it on
-// in Settings, and iOS 26+ only. Android has its own reminder (prayerCountdownService).
+// Countdown to a prayer on the Lock Screen: an iPhone Live Activity (iOS 26+) or an
+// Android Live Update (Android 16+). Older versions don't get one. Off on iPhone until
+// the user turns it on in Settings; on for Android, which replaced its fixed reminder.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
+import { Platform } from 'react-native';
 
 export const LIVE_COUNTDOWN_KEY = 'prayer_live_countdown';
 export const LIVE_COUNTDOWN_MINUTES = 30;
@@ -14,7 +16,7 @@ interface PrayerCountdownModule {
   prayerTimes(): number[];
 }
 
-// iOS only; null everywhere else
+// Native on iOS and Android; null elsewhere
 const nativeModule = requireOptionalNativeModule<PrayerCountdownModule>('PrayerCountdown');
 
 export const isLiveCountdownSupported = (): boolean => nativeModule?.isSupported() ?? false;
@@ -22,7 +24,8 @@ export const isLiveCountdownSupported = (): boolean => nativeModule?.isSupported
 export const isLiveCountdownAllowed = (): boolean => nativeModule?.isAllowed() ?? false;
 
 export async function isLiveCountdownEnabled(): Promise<boolean> {
-  return (await AsyncStorage.getItem(LIVE_COUNTDOWN_KEY)) === 'true';
+  const saved = await AsyncStorage.getItem(LIVE_COUNTDOWN_KEY);
+  return saved === null ? Platform.OS === 'android' : saved === 'true';
 }
 
 export async function setLiveCountdownEnabled(enabled: boolean): Promise<void> {

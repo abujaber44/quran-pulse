@@ -583,6 +583,7 @@ export default {
   liveCountdown: 'Countdown Before Prayer',
   liveCountdownDesc: 'Shows a live countdown on the Lock Screen 30 minutes before each prayer that has athan turned on. Open the app every day or so to keep them scheduled.',
   liveCountdownBlocked: 'Live Activities are turned off for Quran Pulse. Turn them on in the app settings.',
+  liveCountdownBlockedAndroid: 'Live Updates are turned off for Quran Pulse. Turn them on in the notification settings of the app.',
   liveCountdownOn: 'Countdown On',
   liveCountdownOff: 'Countdown Off',
   fullAthanPlaying: 'Playing the athan',
