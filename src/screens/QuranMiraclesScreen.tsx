@@ -15,7 +15,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import ScreenIntroTile from '../components/ScreenIntroTile';
 import { useSettings } from '../context/SettingsContext';
 import { useThemedAlert } from '../context/ThemedAlertContext';
 import { fetchSurahs } from '../services/quranApi';
@@ -372,12 +371,6 @@ export default function QuranMiraclesScreen() {
     <GlassBackground isDark={isDark}>
       <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
       <View style={styles.container}>
-        <ScreenIntroTile
-          title={t.miraclesTitle}
-          description={t.miraclesDescription}
-          isDark={isDark}
-          style={styles.introTile}
-        />
 
         <View style={styles.searchContainer}>
           <View style={styles.searchWrapper}>
@@ -478,7 +471,6 @@ export default function QuranMiraclesScreen() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   container: { flex: 1 },
-  introTile: { marginBottom: 8 },
   loaderContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   loaderText: { marginTop: 10, color: UI_COLORS.text, fontSize: 14 },
   searchContainer: {
@@ -604,6 +596,7 @@ const styles = StyleSheet.create({
   },
   rtlText: {
     textAlign: 'right',
+    direction: 'ltr', // keeps this side fixed when the app is right-to-left
     writingDirection: 'rtl',
   },
   ayahRefsRow: {
@@ -616,12 +609,12 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.15)',
-    backgroundColor: 'rgba(45,127,184,0.15)',
+    backgroundColor: 'rgba(93,219,146,0.15)',
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
   ayahRefChipText: {
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -647,7 +640,7 @@ const styles = StyleSheet.create({
   },
   aiInsightButton: {
     flex: 1,
-    backgroundColor: UI_COLORS.accent,
+    backgroundColor: UI_COLORS.primary,
     paddingVertical: 12,
     borderRadius: UI_RADII.sm,
     alignItems: 'center',
@@ -661,13 +654,13 @@ const styles = StyleSheet.create({
     borderRadius: UI_RADII.sm,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.15)',
-    backgroundColor: 'rgba(45,127,184,0.15)',
+    backgroundColor: 'rgba(93,219,146,0.15)',
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   sourceButtonText: {
     fontSize: 12,
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
     fontWeight: '700',
   },
   emptyText: {

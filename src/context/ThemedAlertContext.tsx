@@ -8,6 +8,8 @@ import {
   View,
 } from 'react-native';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
+import { useLanguage } from '../i18n';
+import DirectionRoot from '../components/DirectionRoot';
 
 export type ThemedAlertVariant = 'info' | 'success' | 'danger';
 type ThemedAlertButtonRole = 'default' | 'cancel' | 'destructive';
@@ -39,18 +41,19 @@ type ThemedAlertContextValue = {
 const ThemedAlertContext = createContext<ThemedAlertContextValue | undefined>(undefined);
 
 const VARIANT_ACCENT: Record<ThemedAlertVariant, string> = {
-  info: UI_COLORS.accent,
+  info: UI_COLORS.primary,
   success: UI_COLORS.primary,
   danger: UI_COLORS.danger,
 };
 
-const DEFAULT_BUTTON_TEXT: Record<ThemedAlertVariant, string> = {
-  info: 'OK',
-  success: 'Great',
-  danger: 'Understood',
-};
+const DEFAULT_BUTTON_KEY = {
+  info: 'alertOk',
+  success: 'alertGreat',
+  danger: 'alertUnderstood',
+} as const;
 
 export function ThemedAlertProvider({ children }: { children: React.ReactNode }) {
+  const { t } = useLanguage();
   const [alertState, setAlertState] = useState<AlertState | null>(null);
 
   const hideAlert = useCallback(() => {
@@ -62,7 +65,7 @@ export function ThemedAlertProvider({ children }: { children: React.ReactNode })
     const buttons =
       options.buttons && options.buttons.length > 0
         ? options.buttons
-        : [{ text: DEFAULT_BUTTON_TEXT[variant], role: 'default' as const }];
+        : [{ text: t[DEFAULT_BUTTON_KEY[variant]], role: 'default' as const }];
 
     setAlertState({
       title: options.title,
@@ -71,7 +74,7 @@ export function ThemedAlertProvider({ children }: { children: React.ReactNode })
       dismissible: options.dismissible ?? true,
       buttons,
     });
-  }, []);
+  }, [t]);
 
   const handleButtonPress = useCallback((button: ThemedAlertButton) => {
     setAlertState(null);
@@ -90,61 +93,63 @@ export function ThemedAlertProvider({ children }: { children: React.ReactNode })
     [hideAlert, showAlert]
   );
 
-  const accentColor = alertState ? VARIANT_ACCENT[alertState.variant] : UI_COLORS.accent;
+  const accentColor = alertState ? VARIANT_ACCENT[alertState.variant] : UI_COLORS.primary;
   const useVerticalButtons = !!alertState && alertState.buttons.length > 2;
 
   return (
     <ThemedAlertContext.Provider value={value}>
       {children}
       <Modal visible={!!alertState} transparent animationType="fade" onRequestClose={hideAlert}>
-        <Pressable
-          style={styles.backdrop}
-          onPress={() => {
-            if (alertState?.dismissible) {
-              hideAlert();
-            }
-          }}
-        >
-          <Pressable style={styles.card} onPress={() => undefined}>
-            <Text style={[styles.title, { color: accentColor }]}>{alertState?.title}</Text>
-            {alertState?.message ? <Text style={styles.message}>{alertState.message}</Text> : null}
+        <DirectionRoot>
+          <Pressable
+            style={styles.backdrop}
+            onPress={() => {
+              if (alertState?.dismissible) {
+                hideAlert();
+              }
+            }}
+          >
+            <Pressable style={styles.card} onPress={() => undefined}>
+              <Text style={[styles.title, { color: accentColor }]}>{alertState?.title}</Text>
+              {alertState?.message ? <Text style={styles.message}>{alertState.message}</Text> : null}
 
-            <View
-              style={[
-                styles.buttonsWrap,
-                useVerticalButtons ? styles.buttonsWrapVertical : styles.buttonsWrapHorizontal,
-              ]}
-            >
-              {alertState?.buttons.map((button, index) => {
-                const role = button.role || 'default';
-                const buttonStyles = [
-                  styles.buttonBase,
-                  role === 'cancel'
-                    ? styles.buttonCancel
-                    : role === 'destructive'
-                      ? styles.buttonDanger
-                      : { backgroundColor: accentColor },
-                  useVerticalButtons ? styles.buttonVertical : styles.buttonHorizontal,
-                ];
-                const textStyles = [
-                  styles.buttonText,
-                  role === 'cancel' ? styles.buttonCancelText : styles.buttonFilledText,
-                ];
+              <View
+                style={[
+                  styles.buttonsWrap,
+                  useVerticalButtons ? styles.buttonsWrapVertical : styles.buttonsWrapHorizontal,
+                ]}
+              >
+                {alertState?.buttons.map((button, index) => {
+                  const role = button.role || 'default';
+                  const buttonStyles = [
+                    styles.buttonBase,
+                    role === 'cancel'
+                      ? styles.buttonCancel
+                      : role === 'destructive'
+                        ? styles.buttonDanger
+                        : { backgroundColor: accentColor },
+                    useVerticalButtons ? styles.buttonVertical : styles.buttonHorizontal,
+                  ];
+                  const textStyles = [
+                    styles.buttonText,
+                    role === 'cancel' ? styles.buttonCancelText : styles.buttonFilledText,
+                  ];
 
-                return (
-                  <TouchableOpacity
-                    key={`${button.text}-${index}`}
-                    style={buttonStyles}
-                    activeOpacity={0.85}
-                    onPress={() => handleButtonPress(button)}
-                  >
-                    <Text style={textStyles}>{button.text}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+                  return (
+                    <TouchableOpacity
+                      key={`${button.text}-${index}`}
+                      style={buttonStyles}
+                      activeOpacity={0.85}
+                      onPress={() => handleButtonPress(button)}
+                    >
+                      <Text style={textStyles}>{button.text}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </DirectionRoot>
       </Modal>
     </ThemedAlertContext.Provider>
   );

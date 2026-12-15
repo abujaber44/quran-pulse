@@ -5,7 +5,6 @@ import * as Location from 'expo-location';
 import { useSettings } from '../context/SettingsContext';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 import GlassBackground from '../components/GlassBackground';
-import ScreenIntroTile from '../components/ScreenIntroTile';
 import {
   calculateDistanceToKaabaKm,
   calculateQiblaBearing,
@@ -13,6 +12,7 @@ import {
   normalizeDegrees,
 } from '../utils/qiblaUtils';
 import { useLanguage } from '../i18n';
+import { Ionicons } from '@expo/vector-icons';
 
 const isValidCoordinates = (value: unknown): value is Coordinates => {
   if (!value || typeof value !== 'object') return false;
@@ -231,7 +231,7 @@ export default function QiblaCompassScreen({ route }: any) {
   const qiblaTurnInstruction = () => {
     if (signedTurnDelta === null) return { text: t.alignPhone, arrow: '' };
     const delta = Math.round(Math.abs(signedTurnDelta));
-    if (delta <= 5) return { text: t.facingQibla, arrow: '🕋' };
+    if (delta <= 5) return { text: t.facingQibla, arrow: '✓' };
     return signedTurnDelta > 0
       ? { text: `${t.turnRight} ${delta}°`, arrow: '→' }
       : { text: `${t.turnLeft} ${delta}°`, arrow: '←' };
@@ -248,7 +248,7 @@ export default function QiblaCompassScreen({ route }: any) {
       return { label: t.lowAccuracy, badgeColor: '#c98200', textColor: UI_COLORS.white, needsCalibrationPrompt: true, guidance: t.calibrationFigure8 };
     }
     if (headingAccuracy === 2) {
-      return { label: t.medium, badgeColor: UI_COLORS.accent, textColor: UI_COLORS.white, needsCalibrationPrompt: true, guidance: t.calibrationKeepFlat };
+      return { label: t.medium, badgeColor: UI_COLORS.mint, textColor: UI_COLORS.white, needsCalibrationPrompt: true, guidance: t.calibrationKeepFlat };
     }
     return { label: t.calibrated, badgeColor: UI_COLORS.primary, textColor: UI_COLORS.white, needsCalibrationPrompt: false, guidance: '' };
   }, [headingAccuracy, isCompassAvailable, t]);
@@ -269,15 +269,9 @@ export default function QiblaCompassScreen({ route }: any) {
     <GlassBackground isDark={isDark}>
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <ScreenIntroTile
-          title={t.qiblaCompass}
-          description={t.qiblaDescription}
-          isDark={isDark}
-          style={styles.introTile}
-        />
 
         <View style={styles.summaryCard}>
-          <Text style={styles.summaryTitle}>🕋 {city || t.currentCity}</Text>
+          <Text style={styles.summaryTitle}><Ionicons name="location-outline" size={16} /> {city || t.currentCity}</Text>
           <Text style={styles.summaryText}>
             {distanceToKaabaKm !== null
               ? `${t.distanceToKaaba}: ${distanceToKaabaKm.toFixed(1)} km`
@@ -312,7 +306,7 @@ export default function QiblaCompassScreen({ route }: any) {
             </Text>
           ) : (
             <>
-              <View style={styles.qiblaCompassWrap}>
+              <View style={[styles.qiblaCompassWrap, { direction: 'ltr' }]}>
                 <Animated.View style={[styles.glowRing, { backgroundColor: glowColor }]} />
                 <View style={styles.qiblaDial}>
                   <View style={styles.qiblaOuterRing} />
@@ -341,7 +335,9 @@ export default function QiblaCompassScreen({ route }: any) {
                       ]}
                     >
                       <View style={styles.qiblaArrowInner}>
-                        <Text style={styles.qiblaArrowKaaba}>🕋</Text>
+                        <View style={styles.kaaba}>
+                          <View style={styles.kaabaBand} />
+                        </View>
                         <View style={styles.qiblaArrowHead} />
                         <View style={styles.qiblaArrowStem} />
                       </View>
@@ -360,17 +356,17 @@ export default function QiblaCompassScreen({ route }: any) {
 
               <View style={styles.qiblaMetricsRow}>
                 <View style={styles.qiblaMetricPill}>
-                  <Text style={styles.qiblaMetricLabel}>🧭 {t.qibla}</Text>
+                  <Text style={styles.qiblaMetricLabel}><Ionicons name="compass-outline" size={13} /> {t.qibla}</Text>
                   <Text style={styles.qiblaMetricValue}>{Math.round(qiblaBearing)}°</Text>
                 </View>
                 <View style={styles.qiblaMetricPill}>
-                  <Text style={styles.qiblaMetricLabel}>📍 {t.heading}</Text>
+                  <Text style={styles.qiblaMetricLabel}><Ionicons name="navigate-outline" size={13} /> {t.heading}</Text>
                   <Text style={styles.qiblaMetricValue}>
                     {heading !== null ? `${Math.round(heading)}°` : '--'}
                   </Text>
                 </View>
                 <View style={styles.qiblaMetricPill}>
-                  <Text style={styles.qiblaMetricLabel}>🕋 {t.distance}</Text>
+                  <Text style={styles.qiblaMetricLabel}><Ionicons name="resize-outline" size={13} /> {t.distance}</Text>
                   <Text style={styles.qiblaMetricValue}>
                     {distanceToKaabaKm !== null ? `${distanceToKaabaKm.toFixed(0)} km` : '--'}
                   </Text>
@@ -390,9 +386,10 @@ export default function QiblaCompassScreen({ route }: any) {
 }
 
 const styles = StyleSheet.create({
+  kaaba: { width: 20, height: 20, borderRadius: 3, backgroundColor: '#111', borderWidth: 1, borderColor: '#d4af37', marginBottom: 2 },
+  kaabaBand: { height: 3, marginTop: 5, backgroundColor: '#d4af37' },
   container: { flex: 1 },
   scrollContent: { padding: 16, paddingBottom: 36 },
-  introTile: { width: '100%', marginHorizontal: 0, marginBottom: 12 },
   summaryCard: {
     backgroundColor: 'rgba(255,255,255,0.08)',
     borderRadius: UI_RADII.lg,
@@ -497,10 +494,6 @@ const styles = StyleSheet.create({
   qiblaArrowInner: {
     alignItems: 'center',
   },
-  qiblaArrowKaaba: {
-    fontSize: 18,
-    marginBottom: 2,
-  },
   qiblaArrowHead: {
     width: 0,
     height: 0,
@@ -523,7 +516,7 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: UI_COLORS.accent,
+    backgroundColor: UI_COLORS.primary,
     borderWidth: 3,
     borderColor: UI_COLORS.white,
     ...UI_SHADOWS.input,

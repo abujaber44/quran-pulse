@@ -67,3 +67,6 @@ credentials.json
 *.keystore
 *service-account*.json
 .env*.local
+
+# Ask with Sources library: book texts stay out of the public repository
+api/_data/

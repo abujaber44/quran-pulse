@@ -18,6 +18,7 @@ import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 import { useLanguage } from '../i18n';
 import { useSettings } from '../context/SettingsContext';
 import { cacheCityCoordinates, fetchCitySuggestions } from '../services/citySearch';
+import { Ionicons } from '@expo/vector-icons';
 
 export const ONBOARDING_DONE_KEY = '@qp_onboarding_done';
 const CITY_STORAGE_KEY = 'prayer_city'; // same key the Prayer Times screen reads
@@ -167,7 +168,7 @@ export default function OnboardingScreen({ navigation }: any) {
                 {detecting ? (
                   <ActivityIndicator size="small" color={UI_COLORS.white} />
                 ) : (
-                  <Text style={styles.detectButtonText}>📌 {t.onboardingDetectLocation}</Text>
+                  <Text style={styles.detectButtonText}><Ionicons name="locate-outline" size={15} /> {t.onboardingDetectLocation}</Text>
                 )}
               </TouchableOpacity>
 
@@ -189,12 +190,12 @@ export default function OnboardingScreen({ navigation }: any) {
                   style={styles.suggestionRow}
                   onPress={() => chooseCity(suggestion)}
                 >
-                  <Text style={styles.suggestionText}>📍 {suggestion}</Text>
+                  <Text style={styles.suggestionText}><Ionicons name="location-outline" size={14} /> {suggestion}</Text>
                 </TouchableOpacity>
               ))}
 
               {selectedCity && (
-                <Text style={styles.selectedCity}>✓ {selectedCity}</Text>
+                <Text style={styles.selectedCity}><Ionicons name="checkmark-circle" size={15} /> {selectedCity}</Text>
               )}
 
               <TouchableOpacity style={styles.primaryButton} onPress={() => setStep(3)}>
@@ -248,7 +249,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.25)',
   },
   dotActive: {
-    backgroundColor: UI_COLORS.accent,
+    backgroundColor: UI_COLORS.primary,
     width: 22,
   },
   card: {
@@ -262,7 +263,7 @@ const styles = StyleSheet.create({
   welcome: {
     fontSize: 14,
     fontWeight: '700',
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
     textAlign: 'center',
     marginBottom: 6,
   },
@@ -308,7 +309,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   detectButton: {
-    backgroundColor: UI_COLORS.accent,
+    backgroundColor: UI_COLORS.primary,
     borderRadius: UI_RADII.md,
     paddingVertical: 12,
     alignItems: 'center',

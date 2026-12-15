@@ -6,6 +6,18 @@
 
 Quran Pulse is a peaceful, modern companion app to help you connect deeply with the Word of Allah — through learning, reading, recitation, and reflection — all in one serene place.
 
+### 🧭 How the app is organised
+
+Five tabs, and each destination lives in exactly one place:
+
+| Tab | What it is for |
+|---|---|
+| **Today** | What matters right now: next prayer with a live countdown, verse of the day, continue reading (surah and mushaf), khatmah, morning/evening athkar, verses due for review, Friday Surah al-Kahf, hadith of the day and your journey summary |
+| **Quran** | Reading and learning: continue the mushaf, listen, saved verses, quiz, recitation practice, and the surah and juz lists |
+| **Prayer** | Prayer times, Athan settings, Qibla and the Hijri calendar |
+| **Ask** | Ask with Sources, plus AI search for verses |
+| **More** | Your stats, athkar, tasbeeh, the 99 Names, and Settings |
+
 ### ✨ Features
 
 #### 📖 Mushaf Reader
@@ -25,7 +37,8 @@ Quran Pulse is a peaceful, modern companion app to help you connect deeply with 
 - **Multiple Tafseer sources** — Al-Muyassar, Ibn Kathir, As-Saadi, and Al-Qurtubi, selectable in Settings
 - **Tajweed color-coded display** with 16 uniquely colored rules, tappable for instant bilingual explanations (no AI tokens — all built-in)
 - **Word-by-word breakdown** for any ayah with translation and transliteration
-- **Tap-to-reveal ayah actions** — tap any ayah to access Translation, Tafseer, Word-by-word, Tajweed, Ask AI, and Share
+- **One panel at a time** — Translation, Tafseer, Word-by-word and Tajweed replace each other under an ayah instead of piling up; Ask and Share are one tap away
+- **Fast jump to an ayah** — opening a verse from Today, Bookmarks or Ask lands on it immediately, even deep inside a long surah
 - **Offline-first Quran data** — verses, translations, tafseer, tajweed, and word-by-word are cached locally after first load for instant, offline access
 - **Memorization bookmarks** — bookmark ayahs for memorization with AI-powered quiz testing
 - **Spaced-repetition review** — quiz results schedule each memorized verse for review (1 → 3 → 7 → 14 → 30 → 60 days); a "due for review" reminder appears on the home screen
@@ -44,16 +57,28 @@ Quran Pulse is a peaceful, modern companion app to help you connect deeply with 
 - **Repeat mode** (single ayah or custom range) for memorization
 - **Memorization mode** support
 
-#### 🏠 Home Dashboard
-- **Daily personalized ayah** — AI-selected based on your reading history, with animated loader and rotating inspirational messages
+#### 🏠 Today
+- **Next prayer card** — live countdown, progress to the next prayer and all five times at a glance
+- **Verse of the day** — one tap to read it in its surah
+- **Continue reading** — jump back to your last surah ayah and your last mushaf page
 - **Reading progress** — streak tracking, ayahs studied count, surahs completed, tap through to a full Stats screen
 - **Stats screen** — weekly reading activity chart, quiz accuracy, mastered verses, and khatmah progress in one place
 - **Khatmah progress card** — day number, pages read, and today's remaining quota, one tap from reading to your next page
 - **Ramadan mode** — during Ramadan, a live card shows the day of Ramadan with a suhoor/iftar countdown based on your saved city
-- **Continue learning** — one-tap return to your last studied ayah
+- **Time-aware athkar** — morning athkar in the morning, evening athkar in the evening
 - **Smart daily reminder** — a rotating ayah-based notification in your app language, plus a streak-protection alert if your streak is about to end
 - **Bilingual UI** — full Arabic and English interface with language toggle in Settings
-- **Dark emerald theme** — consistent design across all screens
+- **Dark emerald theme** — one palette across every screen, with a dark window so nothing flashes white at launch or between screens
+- **Back button always on the left**, in English and in Arabic, while the content itself mirrors for Arabic
+
+### 📚 Ask with Sources
+
+Ask a question about the Quran or the Sunnah and get an answer written **only from a fixed library of sources**: the Quran, Sahih al-Bukhari, Sahih Muslim and Tafsir al-Jalalayn. Every statement is tied to a numbered source, and the exact passages are shown under the answer, in Arabic, so you can check them. If the library does not contain an answer, the app says so instead of guessing.
+
+- Answers are drafted by AI from the passages found, are **not a fatwa**, and say so; for rulings, ask a qualified scholar
+- Answers can be reported from the app
+- Questions are limited per day on the server
+- The book texts are not part of this repository. They are built into a compressed library by `scripts/build-ask-library.mjs` and deployed with the `api/` functions
 
 ### 🤖 AI-Powered Features
 
@@ -66,7 +91,7 @@ Quran Pulse integrates AI (Claude by Anthropic) to provide intelligent Islamic s
 - **AI Hadith Reflection** – tap "✦ AI Reflection" on the daily hadith for a personal reflection with practical action
 - **AI Athkar Explanation** – tap "AI ✦" on any dhikr for meaning, spiritual significance, and hadith references
 
-All AI responses follow the app's selected language. Responses for search and insights are cached locally for 7 days to reduce API usage and provide instant results on repeat queries.
+All AI responses follow the app's selected language. Responses for search and insights are cached on the device for up to 7 days (newest 60 kept, older ones cleaned up automatically), your last 20 Ask questions are remembered, and heard ayah audio is capped at 200 MB. None of this is part of the app download.
 
 ### 📱 Screenshots
 
@@ -87,7 +112,7 @@ All AI responses follow the app's selected language. Responses for search and in
 </p>
 
 ### 🕌 Prayer Times & Qibla
-- Accurate prayer times via Aladhan API
+- Prayer times calculated on the device from your saved city, so they work without a network call at prayer time
 - Full Athan audio played at prayer time (even when app is closed or phone is locked)
 - 30-minute pre-prayer countdown notifications
 - Toggle individual prayer alerts on/off
@@ -231,7 +256,7 @@ Expected Athkar JSON shape:
 - Thoughtful, heart-centered UX designed for reflection and connection
 
 ### 🛠 Tech Stack
-- React Native + Expo (managed workflow)
+- React Native + Expo SDK 58 (native projects generated from config), React Navigation tabs and stacks
 - Context API for state management
 - Expo Notifications for Athan alerts, pre-prayer countdowns, and rotating daily/streak-protection reminders
 - Expo Audio for recitation and athkar playback, with background playback and lock-screen controls
@@ -241,14 +266,27 @@ Expected Athkar JSON shape:
 - Expo Linear Gradient for background theming
 - React Native WebView for mushaf page rendering and Android tajweed
 - AsyncStorage for offline caching (Quran text/translations/tafseer/tajweed, daily ayah, AI responses, settings, reading progress, bookmarks, khatmah and review schedules)
-- Aladhan API for prayer times, Islamic calendar, and Ramadan detection
+- On-device prayer time calculation; Aladhan API for the Islamic calendar and Ramadan detection
 - Quran.com API for verses, translations, word-by-word, surah info, and tajweed data
 - HD mushaf page images via GitHub CDN (604 Madani mushaf pages), downloaded and cached locally with read-ahead prefetch
 - Open tafseer sources (Al-Muyassar, Ibn Kathir, As-Saadi, Al-Qurtubi via CDN)
 - Athkar audio hosted on the Internet Archive (Mishary Rashid Alafasy)
-- **Claude AI (Haiku 4.5)** via Vercel serverless backend for all AI features
+- **Claude AI** via Vercel serverless backend for all AI features (Ask with Sources uses a stronger model than the lighter insight features)
 - Vercel serverless functions for secure API proxying (API keys never in the app)
 - i18n system with full Arabic/English support via LanguageContext
+
+### 🚀 Releasing to Google Play
+
+Versions: `version` in `app.json` is the user-facing version. The Android `versionCode` is managed by EAS (`appVersionSource: remote`, `autoIncrement` on the production profile), so it does not need editing.
+
+```bash
+npm ci
+npm run check                                   # lint, types and tests
+eas build --platform android --profile production   # produces the .aab
+eas submit --platform android --profile production  # uploads to the production track
+```
+
+The `api/` functions are **not** deployed by the app build or by GitHub. After changing anything in `api/`, deploy it yourself with `vercel --prod` from the repository root.
 
 ### 🔧 Building
 

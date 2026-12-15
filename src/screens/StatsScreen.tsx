@@ -1,10 +1,10 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
+import { UI_COLORS, UI_RADII } from '../theme/ui';
 import GlassBackground from '../components/GlassBackground';
-import ScreenIntroTile from '../components/ScreenIntroTile';
+import { SectionHeader } from '../components/ui';
 import { useLanguage } from '../i18n';
 import {
   getReadingProgress,
@@ -22,9 +22,9 @@ import {
 } from '../services/memorizationService';
 import { getKhatmah, getKhatmahStatus, getKhatmahInsights, type KhatmahStatus, type KhatmahInsights } from '../services/khatmahService';
 import { getBookmarks, type Bookmark } from '../services/bookmarkService';
-import MemorizationQuizModal from '../components/MemorizationQuizModal';
 import RevealPracticeModal from '../components/RevealPracticeModal';
-import type { BookmarkForQuiz } from '../services/aiService';
+import { Ionicons } from '@expo/vector-icons';
+import { ltr } from '../utils/ltr';
 
 const dateKeyOffset = (daysAgo: number): string => {
   const d = new Date();
@@ -39,6 +39,7 @@ const weekdayLabel = (daysAgo: number, lang: string): string => {
 };
 
 export default function StatsScreen() {
+  const insets = useSafeAreaInsets();
   const { t, lang } = useLanguage();
   const navigation = useNavigation();
   const [progress, setProgress] = useState<ReadingProgress | null>(null);
@@ -49,7 +50,6 @@ export default function StatsScreen() {
   const [khatmahStatus, setKhatmahStatus] = useState<KhatmahStatus | null>(null);
   const [khatmahInsights, setKhatmahInsights] = useState<KhatmahInsights | null>(null);
   const [memorizeBookmarks, setMemorizeBookmarks] = useState<Bookmark[]>([]);
-  const [quizVisible, setQuizVisible] = useState(false);
   const [practiceVisible, setPracticeVisible] = useState(false);
 
   useFocusEffect(
@@ -93,35 +93,33 @@ export default function StatsScreen() {
 
   return (
     <GlassBackground>
-      <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <ScreenIntroTile title={t.myStats} description={t.myStatsDesc} style={styles.introTile} />
+      <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
+        <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
 
           {/* Overview */}
-          <View style={styles.card}>
-            <View style={styles.statsRow}>
-              <View style={styles.stat}>
-                <Text style={styles.statValue}>🔥 {streak?.currentStreak ?? 0}</Text>
-                <Text style={styles.statLabel}>{t.dayStreak}</Text>
+          <View style={styles.hero}>
+            <Ionicons name="flame" size={40} color={UI_COLORS.gold} />
+            <Text style={styles.heroValue}>{streak?.currentStreak ?? 0}</Text>
+            <Text style={styles.heroLabel}>{t.dayStreak}</Text>
+          </View>
+
+          <View style={styles.figures}>
+            {([
+              ['trophy-outline', streak?.longestStreak ?? 0, t.bestStreak],
+              ['book-outline', progress?.totalAyahsRead ?? 0, t.ayahsRead],
+              ['checkmark-circle-outline', progress ? getCompletedSurahCount(progress) : 0, t.surahsCompleted],
+            ] as const).map(([icon, value, label]) => (
+              <View key={label} style={styles.figure}>
+                <Ionicons name={icon} size={20} color={UI_COLORS.mint} />
+                <Text style={styles.statValue}>{value}</Text>
+                <Text style={styles.statLabel}>{label}</Text>
               </View>
-              <View style={styles.stat}>
-                <Text style={styles.statValue}>🏆 {streak?.longestStreak ?? 0}</Text>
-                <Text style={styles.statLabel}>{t.bestStreak}</Text>
-              </View>
-              <View style={styles.stat}>
-                <Text style={styles.statValue}>📖 {progress?.totalAyahsRead ?? 0}</Text>
-                <Text style={styles.statLabel}>{t.ayahsRead}</Text>
-              </View>
-              <View style={styles.stat}>
-                <Text style={styles.statValue}>✅ {progress ? getCompletedSurahCount(progress) : 0}</Text>
-                <Text style={styles.statLabel}>{t.surahsCompleted}</Text>
-              </View>
-            </View>
+            ))}
           </View>
 
           {/* Weekly activity */}
+          <SectionHeader title={t.last7Days} />
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>{t.last7Days}</Text>
             {weekTotal === 0 ? (
               <Text style={styles.emptyText}>{t.noActivityYet}</Text>
             ) : (
@@ -146,8 +144,8 @@ export default function StatsScreen() {
           </View>
 
           {/* Memorization */}
+          <SectionHeader title={t.memorize} />
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>{t.memorize}</Text>
             <View style={styles.statsRow}>
               <View style={styles.stat}>
                 <Text style={styles.statValue}>{totalAttempts}</Text>
@@ -158,7 +156,7 @@ export default function StatsScreen() {
                 <Text style={styles.statLabel}>{t.quizAccuracy}</Text>
               </View>
               <View style={styles.stat}>
-                <Text style={styles.statValue}>🧠 {masteredCount}</Text>
+                <Text style={styles.statValue}>{masteredCount}</Text>
                 <Text style={styles.statLabel}>{t.versesMastered}</Text>
               </View>
             </View>
@@ -166,31 +164,24 @@ export default function StatsScreen() {
               <TouchableOpacity
                 style={styles.memorizeActionBtn}
                 activeOpacity={0.8}
-                onPress={() => setQuizVisible(true)}
-              >
-                <Text style={styles.memorizeActionText}>✏️ {t.takeQuiz}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.memorizeActionBtn}
-                activeOpacity={0.8}
                 onPress={() => setPracticeVisible(true)}
               >
-                <Text style={styles.memorizeActionText}>🎙 {t.practice}</Text>
+                <Text style={styles.memorizeActionText}>{t.practice}</Text>
               </TouchableOpacity>
             </View>
           </View>
 
           {/* Khatmah */}
           {khatmahStatus && (
-            <View style={styles.card}>
+            <View style={[styles.card, styles.spaced]}>
               <Text style={styles.cardTitle}>
-                📿 {t.khatmah} — {t.khatmahDay} {khatmahStatus.dayNumber} {t.ofWord} {khatmahStatus.targetDays}
+                {t.khatmah} — {t.khatmahDay} {khatmahStatus.dayNumber} {t.ofWord} {khatmahStatus.targetDays}
               </Text>
               <View style={styles.khatmahBarTrack}>
                 <View style={[styles.khatmahBarFill, { width: `${khatmahStatus.percent}%` }]} />
               </View>
               <Text style={styles.khatmahMeta}>
-                {khatmahStatus.pagesRead}/{khatmahStatus.totalPages} {t.pagesRead} · {khatmahStatus.percent}%
+                {ltr(`${khatmahStatus.pagesRead}/${khatmahStatus.totalPages}`)} {t.pagesRead} · {khatmahStatus.percent}%
               </Text>
 
               {khatmahStatus.completed ? (
@@ -222,10 +213,10 @@ export default function StatsScreen() {
                   {khatmahStatus.dayNumber > 1 && (
                     khatmahInsights.carriedOver > 0 ? (
                       <Text style={styles.khatmahDetailWarn}>
-                        {t.khatmahYesterday}: {khatmahInsights.yesterdayRead}/{khatmahStatus.pagesPerDay} {t.pagesRead} — {khatmahInsights.carriedOver} {t.khatmahRolledOver}
+                        {t.khatmahYesterday}: {ltr(`${khatmahInsights.yesterdayRead}/${khatmahStatus.pagesPerDay}`)} {t.pagesRead} — {khatmahInsights.carriedOver} {t.khatmahRolledOver}
                       </Text>
                     ) : (
-                      <Text style={styles.khatmahDetailOk}>✅ {t.khatmahYesterdayMet}</Text>
+                      <Text style={styles.khatmahDetailOk}><Ionicons name="checkmark-circle-outline" size={14} /> {t.khatmahYesterdayMet}</Text>
                     )
                   )}
 
@@ -244,18 +235,6 @@ export default function StatsScreen() {
           )}
         </ScrollView>
 
-        <MemorizationQuizModal
-          visible={quizVisible}
-          onClose={() => setQuizVisible(false)}
-          bookmarks={memorizeBookmarks.map((b): BookmarkForQuiz => ({
-            surahId: b.surahId,
-            surahName: b.surahName,
-            ayahNum: b.ayahNum,
-            ayahText: b.ayahText,
-            translation: b.translation,
-          }))}
-        />
-
         <RevealPracticeModal
           visible={practiceVisible}
           onClose={() => setPracticeVisible(false)}
@@ -268,25 +247,37 @@ export default function StatsScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  scroll: { paddingBottom: 30 },
-  introTile: { marginBottom: 12 },
-  card: {
-    marginHorizontal: 16,
-    marginBottom: 14,
-    padding: 16,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+  scroll: { paddingHorizontal: 16, paddingBottom: 32 },
+  hero: {
+    alignItems: 'center',
+    paddingVertical: 18,
+    borderRadius: UI_RADII.xl,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
+    borderColor: UI_COLORS.goldBorder,
+    backgroundColor: UI_COLORS.goldSoft,
+  },
+  heroValue: { fontSize: 52, fontWeight: '800', color: UI_COLORS.white, fontVariant: ['tabular-nums'] },
+  heroLabel: { fontSize: 14, color: UI_COLORS.textSoft },
+  figures: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  figure: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 12,
+    paddingHorizontal: 6,
     borderRadius: UI_RADII.lg,
-    ...UI_SHADOWS.card,
+    borderWidth: 1,
+    borderColor: UI_COLORS.cardBorder,
+    backgroundColor: UI_COLORS.card,
   },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: UI_COLORS.text,
-    marginBottom: 14,
-    textAlign: 'center',
+  card: {
+    padding: 16,
+    backgroundColor: UI_COLORS.card,
+    borderWidth: 1,
+    borderColor: UI_COLORS.cardBorder,
+    borderRadius: UI_RADII.lg,
   },
+  cardTitle: { fontSize: 15, fontWeight: '700', color: UI_COLORS.white, marginBottom: 12 },
   statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-around',
@@ -363,11 +354,10 @@ const styles = StyleSheet.create({
   memorizeActionBtn: {
     flex: 1,
     alignItems: 'center',
-    backgroundColor: 'rgba(155,89,182,0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(155,89,182,0.35)',
+    justifyContent: 'center',
+    backgroundColor: UI_COLORS.primary,
     borderRadius: UI_RADII.md,
-    paddingVertical: 10,
+    minHeight: 44,
   },
   memorizeActionText: {
     fontSize: 13.5,
@@ -427,4 +417,5 @@ const styles = StyleSheet.create({
     color: UI_COLORS.textMuted,
     textAlign: 'center',
   },
+  spaced: { marginTop: 16 },
 });

@@ -4,3 +4,4 @@ ios
 .expo
 assets
 screenshots
+.env*

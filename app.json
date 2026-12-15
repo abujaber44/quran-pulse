@@ -2,7 +2,7 @@
   "expo": {
     "name": "Quran Pulse",
     "slug": "quran-pulse",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "ios": {
@@ -15,7 +15,7 @@
         "UIViewControllerBasedStatusBarAppearance": true,
         "NSAlarmKitUsageDescription": "Quran Pulse uses alarms to sound the athan at prayer times."
       },
-      "userInterfaceStyle": "light",
+      "userInterfaceStyle": "dark",
       "privacyManifests": {
         "NSPrivacyAccessedAPITypes": [
           {
@@ -51,7 +51,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#060b16"
       },
       "package": "com.quranpulse.app",
       "versionCode": 2,
@@ -98,18 +98,19 @@
         }
       ],
       "./plugins/withAthanSounds",
+      "./plugins/withDarkWindow",
       "./plugins/withPrayerCountdownWidget",
       [
         "expo-splash-screen",
         {
           "image": "./assets/splash.png",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#060b16",
           "resizeMode": "contain",
           "ios": {
             "enableFullScreenImage_legacy": true
           },
           "android": {
-            "imageWidth": 192
+            "imageWidth": 240
           }
         }
       ],

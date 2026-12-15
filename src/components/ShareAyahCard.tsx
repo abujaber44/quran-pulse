@@ -157,7 +157,7 @@ export default function ShareAyahCard({
           dialogTitle: `${surahName} ${verseKey}`,
         });
       } else {
-        Alert.alert(t.error, 'Sharing is not available on this device');
+        Alert.alert(t.error, t.sharingUnavailable);
       }
     } catch (error) {
       console.error('Share failed:', error);
@@ -251,10 +251,10 @@ export default function ShareAyahCard({
             disabled={loadingNote}
           >
             {loadingNote ? (
-              <ActivityIndicator size="small" color={UI_COLORS.accent} />
+              <ActivityIndicator size="small" color={UI_COLORS.mint} />
             ) : (
               <>
-                <Ionicons name="refresh" size={15} color={UI_COLORS.accent} />
+                <Ionicons name="refresh" size={15} color={UI_COLORS.mint} />
                 <Text style={styles.noteControlText}>{t.aiRegenerateNote}</Text>
               </>
             )}
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   swatchOuterActive: {
-    borderColor: UI_COLORS.accent,
+    borderColor: UI_COLORS.mint,
   },
   swatchInner: {
     width: 24,
@@ -401,8 +401,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.06)',
   },
   chipActive: {
-    borderColor: UI_COLORS.accent,
-    backgroundColor: 'rgba(45,127,184,0.25)',
+    borderColor: UI_COLORS.mint,
+    backgroundColor: 'rgba(93,219,146,0.25)',
   },
   chipText: {
     fontSize: 12.5,
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
   },
   aiButton: {
     marginTop: 12,
-    backgroundColor: UI_COLORS.accent,
+    backgroundColor: UI_COLORS.primary,
     paddingVertical: 11,
     borderRadius: UI_RADII.sm,
     alignItems: 'center',
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
   noteControlText: {
     fontSize: 13,
     fontWeight: '600',
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
   },
   errorText: {
     marginTop: 8,

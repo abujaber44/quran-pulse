@@ -8,7 +8,7 @@ import {
   TextInput,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchSurahs } from '../services/quranApi';
 import { getBookmarks, removeBookmark, updateBookmarkNote, Bookmark, BookmarkTag } from '../services/bookmarkService';
 import { useNavigation } from '@react-navigation/native';
@@ -19,11 +19,9 @@ import { resolveArabicFontFamily } from '../theme/fonts';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 import { UI_GLASS } from '../theme/ui';
 import GlassBackground from '../components/GlassBackground';
-import ScreenIntroTile from '../components/ScreenIntroTile';
-import MemorizationQuizModal from '../components/MemorizationQuizModal';
 import RevealPracticeModal from '../components/RevealPracticeModal';
-import type { BookmarkForQuiz } from '../services/aiService';
 import { useLanguage } from '../i18n';
+import useSurahName from '../hooks/useSurahName';
 import { getPageBookmark, savePageBookmark, getPageBookmarkHistory, type PageBookmark } from './MushafReaderScreen';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -38,18 +36,19 @@ type RootStackParamList = {
 };
 
 export default function BookmarksScreen({ route }: any) {
+  const insets = useSafeAreaInsets();
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [surahs, setSurahs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTag, setSelectedTag] = useState<'all' | BookmarkTag>('all');
   const [pageBookmark, setPageBookmarkState] = useState<PageBookmark | null>(null);
   const [bookmarkHistory, setBookmarkHistory] = useState<PageBookmark[]>([]);
-  const [quizModalVisible, setQuizModalVisible] = useState(false);
   const [practiceModalVisible, setPracticeModalVisible] = useState(false);
   const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
   const { settings } = useSettings();
   const { showAlert } = useThemedAlert();
   const { t } = useLanguage();
+  const surahName = useSurahName();
   const isDark = settings.isDarkMode;
   const ayahFontSize = Math.max(24, settings.arabicFontSize - 6);
   const arabicFontFamily = resolveArabicFontFamily(settings.arabicFontFamily);
@@ -132,18 +131,22 @@ export default function BookmarksScreen({ route }: any) {
   const renderItem = ({ item }: { item: Bookmark }) => (
     <TouchableOpacity style={styles.card} onPress={() => handlePress(item)}>
       <View style={styles.header}>
-        <View>
-          <Text style={styles.surahName}>{item.surahName}</Text>
+        <View style={styles.headerText}>
+          <Text style={styles.surahName}>{surahName(item.surahId, item.surahName)}</Text>
           <Text style={styles.ayahNumber}>{t.ayah} {item.ayahNum}</Text>
         </View>
-        <View style={styles.headerRight}>
-          <View style={[styles.tagPill, item.tag === 'memorize' ? styles.tagMemorize : styles.tagRead]}>
-            <Text style={styles.tagPillText}>{getTagLabel(item.tag)}</Text>
-          </View>
-        <TouchableOpacity onPress={() => handleRemove(item.surahId, item.ayahNum)}>
-          <Text style={styles.removeText}>{t.remove}</Text>
-        </TouchableOpacity>
+        <View style={[styles.tagPill, item.tag === 'memorize' ? styles.tagMemorize : styles.tagRead]}>
+          <Text style={styles.tagPillText}>{getTagLabel(item.tag)}</Text>
         </View>
+        <TouchableOpacity
+          style={styles.removeButton}
+          onPress={() => handleRemove(item.surahId, item.ayahNum)}
+          accessibilityRole="button"
+          accessibilityLabel={t.remove}
+          hitSlop={8}
+        >
+          <Ionicons name="trash-outline" size={17} color={UI_COLORS.textMuted} />
+        </TouchableOpacity>
       </View>
 
       <Text
@@ -196,12 +199,6 @@ export default function BookmarksScreen({ route }: any) {
   return (
     <GlassBackground isDark={isDark}>
     <View style={styles.container}>
-      <ScreenIntroTile
-        title={t.bookmarksTitle}
-        description={t.bookmarksDescription}
-        isDark={isDark}
-        style={styles.introTile}
-      />
       <View style={styles.filtersRow}>
         <TouchableOpacity
           style={[styles.filterChip, selectedTag === 'all' && styles.filterChipActive]}
@@ -232,16 +229,10 @@ export default function BookmarksScreen({ route }: any) {
       {selectedTag === 'memorize' && visibleBookmarks.length >= 1 && (
         <View style={styles.memorizeActionsRow}>
           <TouchableOpacity
-            style={[styles.coachButton, styles.memorizeActionButton]}
-            onPress={() => setQuizModalVisible(true)}
-          >
-            <Text style={styles.coachButtonText}>{t.aiCoach}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
             style={[styles.practiceButton, styles.memorizeActionButton]}
             onPress={() => setPracticeModalVisible(true)}
           >
-            <Text style={styles.coachButtonText}>🎙 {t.practice}</Text>
+            <Text style={styles.coachButtonText}>{t.practice}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -304,21 +295,7 @@ export default function BookmarksScreen({ route }: any) {
         data={visibleBookmarks}
         keyExtractor={(item) => `${item.surahId}-${item.ayahNum}`}
         renderItem={renderItem}
-        contentContainerStyle={styles.list}
-      />
-
-      <MemorizationQuizModal
-        visible={quizModalVisible}
-        onClose={() => setQuizModalVisible(false)}
-        bookmarks={bookmarks
-          .filter((b) => b.tag === 'memorize')
-          .map((b): BookmarkForQuiz => ({
-            surahId: b.surahId,
-            surahName: b.surahName,
-            ayahNum: b.ayahNum,
-            ayahText: b.ayahText,
-            translation: b.translation,
-          }))}
+        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
       />
 
       <RevealPracticeModal
@@ -333,7 +310,6 @@ export default function BookmarksScreen({ route }: any) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  introTile: { marginBottom: 12 },
   filtersRow: {
     flexDirection: 'row',
     paddingHorizontal: 16,
@@ -368,28 +344,19 @@ const styles = StyleSheet.create({
   },
   list: { paddingHorizontal: 16, paddingBottom: 24 },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    padding: 20,
+    backgroundColor: UI_COLORS.card,
     borderRadius: UI_RADII.lg,
-    marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    ...UI_SHADOWS.card,
+    borderColor: UI_COLORS.cardBorder,
+    padding: 14,
+    marginBottom: 10,
   },
   darkCard: {
     backgroundColor: 'rgba(26, 38, 52, 0.75)',
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 12,
-  },
-  headerRight: {
-    alignItems: 'flex-end',
-    gap: 8,
-  },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  headerText: { flex: 1 },
   tagPill: {
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -399,7 +366,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(31,157,85,0.2)',
   },
   tagRead: {
-    backgroundColor: 'rgba(45,127,184,0.2)',
+    backgroundColor: 'rgba(93,219,146,0.2)',
   },
   tagPillText: {
     fontSize: 11,
@@ -411,21 +378,12 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: UI_COLORS.text,
   },
-  ayahNumber: {
-    fontSize: 16,
-    color: UI_COLORS.accent,
-    marginTop: 4,
-  },
-  removeText: {
-    color: UI_COLORS.danger,
-    fontWeight: '700',
-    fontSize: 14,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-  },
+  ayahNumber: { fontSize: 13, color: UI_COLORS.mint, marginTop: 2 },
+  removeButton: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.2)' },
   ayahText: {
     fontSize: 26,
     textAlign: 'right',
+    direction: 'ltr', // keeps this side fixed when the app is right-to-left
     color: UI_COLORS.text,
     lineHeight: 42,
   },
@@ -476,15 +434,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 0,
     marginBottom: 0,
   },
-  coachButton: {
-    marginHorizontal: 16,
-    marginBottom: 12,
-    backgroundColor: UI_COLORS.accent,
-    paddingVertical: 14,
-    borderRadius: UI_RADII.sm,
-    alignItems: 'center',
-    ...UI_SHADOWS.card,
-  },
   practiceButton: {
     backgroundColor: UI_COLORS.primary,
     paddingVertical: 14,
@@ -525,7 +474,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   pageBookmarkOpen: {
-    backgroundColor: 'rgba(45,127,184,0.2)',
+    backgroundColor: 'rgba(93,219,146,0.2)',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: UI_RADII.sm,
@@ -533,7 +482,7 @@ const styles = StyleSheet.create({
   pageBookmarkOpenText: {
     fontSize: 13,
     fontWeight: '600',
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
   },
   pageBookmarkRemove: {
     fontSize: 13,

@@ -17,12 +17,12 @@ import { useThemedAlert } from '../context/ThemedAlertContext';
 import { resolveArabicFontFamily } from '../theme/fonts';
 import { UI_COLORS, UI_RADII, UI_SHADOWS } from '../theme/ui';
 import { fetchRandomDailyHadith, DailyHadith } from '../services/hadithService';
-import ScreenIntroTile from '../components/ScreenIntroTile';
 import GlassBackground from '../components/GlassBackground';
 import { getAiInsight } from '../services/aiService';
 import ReportAiButton from '../components/ReportAiButton';
 import { aiErrorMessage } from '../services/aiConsent';
 import { useLanguage } from '../i18n';
+import useSurahName from '../hooks/useSurahName';
 import {
   getHijriToday,
   getHijriMonthName,
@@ -31,6 +31,8 @@ import {
   type UpcomingEvent,
 } from '../services/islamicEventsService';
 import { ON_THIS_DATE_REFLECTIONS, type OnThisDateReflection } from '../data/reflections';
+import Chevron from '../components/Chevron';
+import DirectionRoot from '../components/DirectionRoot';
 
 const API_BASE = 'https://api.aladhan.com/v1';
 const WEEKDAYS_FALLBACK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -57,12 +59,14 @@ type QuranInsightEdition = {
   text?: string;
   numberInSurah?: number;
   surah?: {
+    number?: number;
     englishName?: string;
     name?: string;
   };
   edition?: {
     identifier?: string;
     language?: string;
+    number?: number;
     englishName?: string;
   };
 };
@@ -139,6 +143,8 @@ const fetchInsightForDateFromApi = async (date: Date): Promise<OnThisDateReflect
       title: 'Quran Insight',
       text,
       source: ayahInSurah ? `${surahName} ${ayahInSurah}` : surahName,
+      surahId: englishEdition?.surah?.number || arabicEdition?.surah?.number,
+      ayah: Number(ayahInSurah) || undefined,
       arabicText,
     };
   } catch (error) {
@@ -174,6 +180,7 @@ export default function CalendarScreen() {
   const { settings } = useSettings();
   const { showAlert } = useThemedAlert();
   const { t, lang } = useLanguage();
+  const surahName = useSurahName();
   const isDark = settings.isDarkMode;
   const WEEKDAYS = [t.sun, t.mon, t.tue, t.wed, t.thu, t.fri, t.sat];
   const hadithArabicFontSize = Math.max(18, settings.arabicFontSize - 10);
@@ -261,7 +268,7 @@ export default function CalendarScreen() {
         return;
       }
 
-      const cacheKey = `${DAILY_INSIGHT_CACHE_PREFIX}${selectedDay.gregorian.date}`;
+      const cacheKey = `${DAILY_INSIGHT_CACHE_PREFIX}v2_${selectedDay.gregorian.date}`;
       try {
         const cachedInsight = await AsyncStorage.getItem(cacheKey);
         if (cachedInsight) {
@@ -404,8 +411,8 @@ export default function CalendarScreen() {
   const selectedDayFastingBadges = useMemo<string[]>(() => {
     if (!selectedDay) return [];
     const badges: string[] = [];
-    if (isWhiteDay(Number(selectedDay.hijri.day))) badges.push(`🌕 ${t.whiteDays}`);
-    if (isSunnahFastWeekday(selectedDay.gregorian.weekday.en)) badges.push(`🤍 ${t.sunnahFast}`);
+    if (isWhiteDay(Number(selectedDay.hijri.day))) badges.push(t.whiteDays);
+    if (isSunnahFastWeekday(selectedDay.gregorian.weekday.en)) badges.push(t.sunnahFast);
     return badges;
   }, [selectedDay, t.whiteDays, t.sunnahFast]);
 
@@ -489,16 +496,10 @@ export default function CalendarScreen() {
   return (
     <GlassBackground isDark={isDark}>
       <View style={styles.container}>
-        <ScreenIntroTile
-          title={t.calendarTitle}
-          description={t.calendarDescription}
-          isDark={isDark}
-          style={styles.introTile}
-        />
 
         <View style={styles.navigation}>
           <TouchableOpacity style={styles.navChevron} onPress={() => changeMonth(-1)}>
-            <Ionicons name="chevron-back" size={18} color={UI_COLORS.accent} />
+            <Chevron back size={18} color={UI_COLORS.mint} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -515,7 +516,7 @@ export default function CalendarScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.navChevron} onPress={() => changeMonth(1)}>
-            <Ionicons name="chevron-forward" size={18} color={UI_COLORS.accent} />
+            <Chevron size={18} color={UI_COLORS.mint} />
           </TouchableOpacity>
         </View>
 
@@ -587,7 +588,9 @@ export default function CalendarScreen() {
                     <Text style={styles.selectedDateLabel}>{t.gregorianLabel}</Text>
                     <Text style={styles.selectedDateBig}>{selectedDay.gregorian.day}</Text>
                     <Text style={styles.selectedDateSub}>
-                      {selectedDay.gregorian.month.en} {selectedDay.gregorian.year}
+                      {lang === 'ar'
+                        ? new Date(Number(selectedDay.gregorian.year), Number(selectedDay.gregorian.month.number) - 1, 1).toLocaleDateString('ar', { month: 'long' })
+                        : selectedDay.gregorian.month.en} {selectedDay.gregorian.year}
                     </Text>
                   </View>
                 </View>
@@ -609,7 +612,7 @@ export default function CalendarScreen() {
 
                 {selectedDayEvents.length === 0 && (
                   <View style={styles.onDateSection}>
-                    <Text style={styles.onDateSectionTitle}>{onThisDateInsight?.title || 'Reflection'}</Text>
+                    <Text style={styles.onDateSectionTitle}>{onThisDateInsight ? t.quranInsight : t.reflectionTitle}</Text>
                     {onThisDateInsight?.arabicText ? (
                       <Text
                         style={[
@@ -621,11 +624,15 @@ export default function CalendarScreen() {
                         {onThisDateInsight.arabicText}
                       </Text>
                     ) : null}
-                    <Text style={styles.onDateInsightText}>
-                      {onThisDateInsight?.text || 'Reflect on this day with gratitude and sincere intention.'}
-                    </Text>
+                    {lang === 'ar' && onThisDateInsight?.arabicText ? null : (
+                      <Text style={styles.onDateInsightText}>
+                        {onThisDateInsight?.text || t.reflectionDefault}
+                      </Text>
+                    )}
                     <Text style={styles.onDateSourceText}>
-                      {onThisDateInsight?.source || 'Daily reflection'}
+                      {onThisDateInsight?.surahId
+                        ? `${surahName(onThisDateInsight.surahId, onThisDateInsight.source.replace(/ \d+$/, ''))} ${onThisDateInsight.ayah ?? ''}`
+                        : onThisDateInsight?.source || t.dailyReflection}
                     </Text>
                   </View>
                 )}
@@ -701,7 +708,7 @@ export default function CalendarScreen() {
                     disabled={loadingReflection}
                   >
                     {loadingReflection ? (
-                      <ActivityIndicator size="small" color={UI_COLORS.accent} />
+                      <ActivityIndicator size="small" color={UI_COLORS.mint} />
                     ) : (
                       <Text style={styles.reflectionButtonText}>{t.aiReflection}</Text>
                     )}
@@ -719,42 +726,44 @@ export default function CalendarScreen() {
           animationType="fade"
           onRequestClose={() => setShowMonthPicker(false)}
         >
-          <Pressable style={styles.pickerBackdrop} onPress={() => setShowMonthPicker(false)}>
-            <Pressable style={styles.pickerCard} onPress={() => undefined}>
-              <Text style={styles.pickerTitle}>{t.selectMonthYear}</Text>
+          <DirectionRoot>
+            <Pressable style={styles.pickerBackdrop} onPress={() => setShowMonthPicker(false)}>
+              <Pressable style={styles.pickerCard} onPress={() => undefined}>
+                <Text style={styles.pickerTitle}>{t.selectMonthYear}</Text>
 
-              <View style={styles.pickerYearRow}>
-                <TouchableOpacity style={styles.pickerYearBtn} onPress={() => setPickerYear((y) => y - 1)}>
-                  <Ionicons name="chevron-back" size={18} color={UI_COLORS.accent} />
-                </TouchableOpacity>
-                <Text style={styles.pickerYearText}>{pickerYear}</Text>
-                <TouchableOpacity style={styles.pickerYearBtn} onPress={() => setPickerYear((y) => y + 1)}>
-                  <Ionicons name="chevron-forward" size={18} color={UI_COLORS.accent} />
-                </TouchableOpacity>
-              </View>
+                <View style={styles.pickerYearRow}>
+                  <TouchableOpacity style={styles.pickerYearBtn} onPress={() => setPickerYear((y) => y - 1)}>
+                    <Chevron back size={18} color={UI_COLORS.mint} />
+                  </TouchableOpacity>
+                  <Text style={styles.pickerYearText}>{pickerYear}</Text>
+                  <TouchableOpacity style={styles.pickerYearBtn} onPress={() => setPickerYear((y) => y + 1)}>
+                    <Chevron size={18} color={UI_COLORS.mint} />
+                  </TouchableOpacity>
+                </View>
 
-              <View style={styles.pickerMonthGrid}>
-                {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
-                  const isActive = m === hijriMonth && pickerYear === hijriYear;
-                  return (
-                    <TouchableOpacity
-                      key={m}
-                      style={[styles.pickerMonthCell, isActive && styles.pickerMonthCellActive]}
-                      onPress={() => {
-                        setHijriMonth(m);
-                        setHijriYear(pickerYear);
-                        setShowMonthPicker(false);
-                      }}
-                    >
-                      <Text style={[styles.pickerMonthText, isActive && styles.pickerMonthTextActive]}>
-                        {getHijriMonthName(m, lang)}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+                <View style={styles.pickerMonthGrid}>
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
+                    const isActive = m === hijriMonth && pickerYear === hijriYear;
+                    return (
+                      <TouchableOpacity
+                        key={m}
+                        style={[styles.pickerMonthCell, isActive && styles.pickerMonthCellActive]}
+                        onPress={() => {
+                          setHijriMonth(m);
+                          setHijriYear(pickerYear);
+                          setShowMonthPicker(false);
+                        }}
+                      >
+                        <Text style={[styles.pickerMonthText, isActive && styles.pickerMonthTextActive]}>
+                          {getHijriMonthName(m, lang)}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </Pressable>
             </Pressable>
-          </Pressable>
+          </DirectionRoot>
         </Modal>
       </View>
     </GlassBackground>
@@ -763,13 +772,6 @@ export default function CalendarScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 16 },
-  introTile: {
-    marginHorizontal: 0,
-    marginBottom: 14,
-    width: '100%',
-    maxWidth: 400,
-    alignSelf: 'center',
-  },
   scrollContent: {
     paddingBottom: 40,
     alignItems: 'center',
@@ -865,7 +867,7 @@ const styles = StyleSheet.create({
   },
   fridayCell: { backgroundColor: UI_COLORS.friday },
   todayCell: { backgroundColor: UI_COLORS.primary },
-  selectedCell: { borderColor: UI_COLORS.accent, borderWidth: 2 },
+  selectedCell: { borderColor: UI_COLORS.mint, borderWidth: 2 },
   hijriDay: { fontSize: 15, fontWeight: '700', color: UI_COLORS.text },
   gregDay: { fontSize: 11, color: UI_COLORS.textMuted, marginTop: 2 },
   todayText: { color: UI_COLORS.white },
@@ -1009,6 +1011,7 @@ const styles = StyleSheet.create({
     color: UI_COLORS.text,
     lineHeight: 36,
     textAlign: 'right',
+    direction: 'ltr', // keeps this side fixed when the app is right-to-left
     writingDirection: 'rtl',
   },
   onDateSourceText: {
@@ -1106,12 +1109,14 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: UI_COLORS.text,
     textAlign: 'right',
+    direction: 'ltr', // keeps this side fixed when the app is right-to-left
     marginBottom: 8,
   },
   hadithEnglish: {
     fontSize: 14,
     color: UI_COLORS.textMuted,
     textAlign: 'left',
+    direction: 'ltr', // keeps this side fixed when the app is right-to-left
     marginBottom: 8,
   },
   hadithSource: {
@@ -1125,26 +1130,26 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: UI_RADII.sm,
     borderWidth: 1,
-    borderColor: UI_COLORS.accent,
+    borderColor: UI_COLORS.mint,
     alignItems: 'center',
   },
   reflectionButtonText: {
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
     fontSize: 14,
     fontWeight: '700',
   },
   reflectionBox: {
     marginTop: 14,
     padding: 12,
-    backgroundColor: 'rgba(45,127,184,0.15)',
+    backgroundColor: 'rgba(93,219,146,0.15)',
     borderRadius: UI_RADII.sm,
     borderLeftWidth: 3,
-    borderLeftColor: UI_COLORS.accent,
+    borderLeftColor: UI_COLORS.mint,
   },
   reflectionLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
     marginBottom: 6,
   },
   reflectionText: {

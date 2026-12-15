@@ -19,6 +19,10 @@ import type { Bookmark } from '../services/bookmarkService';
 import { useSettings } from '../context/SettingsContext';
 import { resolveArabicFontFamily } from '../theme/fonts';
 import { useLanguage } from '../i18n';
+import useSurahName from '../hooks/useSurahName';
+import { Ionicons } from '@expo/vector-icons';
+import DirectionRoot from './DirectionRoot';
+import { ltr } from '../utils/ltr';
 
 interface RevealPracticeModalProps {
   visible: boolean;
@@ -31,6 +35,7 @@ interface RevealPracticeModalProps {
 // the same spaced-repetition schedule as the AI quiz.
 export default function RevealPracticeModal({ visible, onClose, bookmarks }: RevealPracticeModalProps) {
   const { t } = useLanguage();
+  const surahName = useSurahName();
   const { settings } = useSettings();
   const arabicFontFamily = resolveArabicFontFamily(settings.arabicFontFamily);
 
@@ -88,74 +93,76 @@ export default function RevealPracticeModal({ visible, onClose, bookmarks }: Rev
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.container}>
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>{t.practice}</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <Text style={styles.closeText}>✕</Text>
-            </TouchableOpacity>
-          </View>
+      <DirectionRoot>
+        <SafeAreaView style={styles.safeArea}>
+          <View style={styles.container}>
+            <View style={styles.header}>
+              <Text style={styles.headerTitle}>{t.practice}</Text>
+              <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+                <Text style={styles.closeText}><Ionicons name="close" size={20} /></Text>
+              </TouchableOpacity>
+            </View>
 
-          <ScrollView contentContainerStyle={styles.content}>
-            {ordered.length === 0 && (
-              <Text style={styles.emptyText}>{t.noVersesToPractice}</Text>
-            )}
+            <ScrollView contentContainerStyle={styles.content}>
+              {ordered.length === 0 && (
+                <Text style={styles.emptyText}>{t.noVersesToPractice}</Text>
+              )}
 
-            {!finished && current && (
-              <View>
-                <Text style={styles.progressText}>
-                  {index + 1} / {ordered.length}
-                </Text>
-
-                <View style={styles.verseCard}>
-                  <Text style={styles.verseRef}>
-                    {current.surahName} · {t.ayah} {current.ayahNum}
+              {!finished && current && (
+                <View>
+                  <Text style={styles.progressText}>
+                    {ltr(`${index + 1} / ${ordered.length}`)}
                   </Text>
-                  <Text
-                    style={[styles.arabicHint, arabicFontFamily ? { fontFamily: arabicFontFamily } : null]}
-                  >
-                    {revealed ? current.ayahText : `${firstWords} …`}
-                  </Text>
-                  {revealed && !!current.translation && (
-                    <Text style={styles.translation}>{current.translation}</Text>
+
+                  <View style={styles.verseCard}>
+                    <Text style={styles.verseRef}>
+                      {surahName(current.surahId, current.surahName)} · {t.ayah} {current.ayahNum}
+                    </Text>
+                    <Text
+                      style={[styles.arabicHint, arabicFontFamily ? { fontFamily: arabicFontFamily } : null]}
+                    >
+                      {revealed ? current.ayahText : `${firstWords} …`}
+                    </Text>
+                    {revealed && !!current.translation && (
+                      <Text style={styles.translation}>{current.translation}</Text>
+                    )}
+                  </View>
+
+                  {!revealed ? (
+                    <TouchableOpacity style={styles.revealButton} onPress={() => setRevealed(true)}>
+                      <Text style={styles.revealButtonText}>{t.tapToReveal}</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <View style={styles.gradeRow}>
+                      <TouchableOpacity style={styles.stillLearningBtn} onPress={() => grade(false)}>
+                        <Text style={styles.stillLearningText}>{t.stillLearning}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.knewItBtn} onPress={() => grade(true)}>
+                        <Text style={styles.knewItText}>{t.knewIt}</Text>
+                      </TouchableOpacity>
+                    </View>
                   )}
                 </View>
+              )}
 
-                {!revealed ? (
-                  <TouchableOpacity style={styles.revealButton} onPress={() => setRevealed(true)}>
-                    <Text style={styles.revealButtonText}>{t.tapToReveal}</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <View style={styles.gradeRow}>
-                    <TouchableOpacity style={styles.stillLearningBtn} onPress={() => grade(false)}>
-                      <Text style={styles.stillLearningText}>{t.stillLearning}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.knewItBtn} onPress={() => grade(true)}>
-                      <Text style={styles.knewItText}>{t.knewIt}</Text>
-                    </TouchableOpacity>
+              {finished && (
+                <View style={styles.centeredState}>
+                  <Text style={styles.summaryTitle}>{t.practiceComplete}</Text>
+                  <View style={styles.scoreCard}>
+                    <Text style={styles.scoreBig}>
+                      {ltr(`${knownCount}/${ordered.length}`)}
+                    </Text>
+                    <Text style={styles.scoreLabel}>{t.practiceStats}</Text>
                   </View>
-                )}
-              </View>
-            )}
-
-            {finished && (
-              <View style={styles.centeredState}>
-                <Text style={styles.summaryTitle}>{t.practiceComplete}</Text>
-                <View style={styles.scoreCard}>
-                  <Text style={styles.scoreBig}>
-                    {knownCount}/{ordered.length}
-                  </Text>
-                  <Text style={styles.scoreLabel}>{t.practiceStats}</Text>
+                  <TouchableOpacity style={styles.doneButton} onPress={onClose}>
+                    <Text style={styles.doneButtonText}>{t.done}</Text>
+                  </TouchableOpacity>
                 </View>
-                <TouchableOpacity style={styles.doneButton} onPress={onClose}>
-                  <Text style={styles.doneButtonText}>{t.done}</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </ScrollView>
-        </View>
-      </SafeAreaView>
+              )}
+            </ScrollView>
+          </View>
+        </SafeAreaView>
+      </DirectionRoot>
     </Modal>
   );
 }
@@ -215,7 +222,7 @@ const styles = StyleSheet.create({
   },
   verseRef: {
     fontSize: 13,
-    color: UI_COLORS.accent,
+    color: UI_COLORS.mint,
     fontWeight: '700',
     textAlign: 'center',
     marginBottom: 14,
