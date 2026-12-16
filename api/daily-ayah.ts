@@ -1,9 +1,13 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { guard, textList } from './_lib/guard.js';
-import { arabicVerse } from './_lib/quran.js';
+import { dailyReason } from './_lib/insight.js';
+import { loadLibrary, TAFSIR, versePassages } from './_lib/library.js';
+import { modelCall } from './_lib/model.js';
+import { arabicVerse, englishVerse } from './_lib/quran.js';
 
 const client = new Anthropic();
+const MODEL = 'claude-haiku-4-5';
 
 const SYSTEM_PROMPTS: Record<string, string> = {
   en: `You are a wise Islamic scholar who selects a daily Quran verse for a Muslim app user. Based on their reading history, bookmarks, and the current date, pick ONE ayah that is relevant, inspiring, and connects to their spiritual journey.
@@ -13,8 +17,6 @@ Return a raw JSON object (no markdown, no code blocks) with:
 - surahName (string)
 - ayahNumber (number)
 - verseKey (string like "2:255")
-- translation (brief English translation)
-- reason (1-2 sentences explaining why this ayah was chosen for them today)
 
 Pick REAL verses only. Be thoughtful — connect the ayah to their reading patterns or the time of year.`,
 
@@ -25,8 +27,6 @@ Pick REAL verses only. Be thoughtful — connect the ayah to their reading patte
 - surahName (اسم السورة بالعربية)
 - ayahNumber (رقم)
 - verseKey (مثل "2:255")
-- translation (ترجمة/معنى مختصر بالعربية)
-- reason (جملة أو اثنتان بالعربية توضح سبب اختيار هذه الآية لهم اليوم)
 
 اختر آيات حقيقية فقط. كن مدروساً — اربط الآية بأنماط قراءتهم أو الوقت من السنة.`,
 };
@@ -56,7 +56,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const response = await client.messages.create({
-      model: 'claude-haiku-4-5',
+      model: MODEL,
       max_tokens: 1024,
       system: SYSTEM_PROMPTS[resolvedLang],
       messages: [{ role: 'user', content: userContext }],
@@ -77,14 +77,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(500).json({ error: 'Invalid response from AI' });
     }
 
-    // Installed apps show arabicText directly, so it has to be the real verse
+    // Installed apps show these fields directly, so none of the verse is the model's own
     result.verseKey = `${Number(result.surahId)}:${Number(result.ayahNumber)}`;
+    const library = loadLibrary();
+    const passages = library ? versePassages(library, result.verseKey) : [];
+    const verse = passages.find((p) => p.source === 'quran');
+    const meaning = passages.find((p) => p.source === TAFSIR)?.text ?? '';
     const arabicText = await arabicVerse(result.verseKey);
-    if (!arabicText) {
+    const translation = resolvedLang === 'ar' ? meaning : await englishVerse(result.verseKey);
+    if (!library || !verse || !arabicText || !translation) {
       return res.status(500).json({ error: 'Invalid response from AI' });
     }
+    const reason = await dailyReason(modelCall(MODEL), { verse: verse.text, meaning, context: userContext }, resolvedLang);
 
-    return res.status(200).json({ ayah: { ...result, arabicText } });
+    // Only the known fields: the model sometimes adds its own
+    const { surahId, surahName, ayahNumber, verseKey } = result;
+    return res.status(200).json({ ayah: { surahId, surahName, ayahNumber, verseKey, arabicText, translation, reason } });
   } catch (error) {
     console.error('Daily ayah error:', error);
     return res.status(500).json({ error: 'Failed to generate daily ayah' });

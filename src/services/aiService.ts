@@ -140,7 +140,7 @@ export async function askAboutAyah(params: {
 export interface AskSource {
   n: number;
   id: string;
-  /** 'quran', 'Bukhari.Sahih', 'Muslim.Sahih' or 'Suyuti.TafsirJalalayn' */
+  /** 'quran', 'Bukhari.Sahih', 'Muslim.Sahih' or the id of a tafsir */
   source: string;
   sura: number;
   aya: number;
@@ -167,7 +167,8 @@ export async function askWithSources(
   const response = await fetch(`${AI_API_BASE}/api/ask`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question, lang, verseKey }),
+    // 2: this version can name every tafsir the server may quote
+    body: JSON.stringify({ question, lang, verseKey, sourcesVersion: 2 }),
     signal,
   });
 

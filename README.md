@@ -73,7 +73,7 @@ Five tabs, and each destination lives in exactly one place:
 
 ### 📚 Ask with Sources
 
-Ask a question about the Quran or the Sunnah and get an answer written **only from a fixed library of sources**: the Quran, Sahih al-Bukhari, Sahih Muslim and Tafsir al-Jalalayn. Every statement is tied to a numbered source, and the exact passages are shown under the answer, in Arabic, so you can check them. If the library does not contain an answer, the app says so instead of guessing.
+Ask a question about the Quran or the Sunnah and get an answer written **only from a fixed library of sources**: the Quran, Sahih al-Bukhari and Sahih Muslim, plus, for a question about one verse, the tafsirs of al-Jalalayn, Ibn Kathir, al-Tabari, al-Qurtubi and al-Wahidi. Hadith come from Bukhari and Muslim only. Every statement is tied to a numbered source, and the exact passages are shown under the answer, in Arabic, so you can check them. If the library does not contain an answer, the app says so instead of guessing.
 
 - Answers are drafted by AI from the passages found, are **not a fatwa**, and say so; for rulings, ask a qualified scholar
 - Answers can be reported from the app
@@ -82,14 +82,14 @@ Ask a question about the Quran or the Sunnah and get an answer written **only fr
 
 ### 🤖 AI-Powered Features
 
-Quran Pulse integrates AI (Claude by Anthropic) to provide intelligent Islamic scholarship — grounded in classical tafsir sources.
+Quran Pulse uses AI (Claude by Anthropic) with a fixed library: the Quran, Sahih al-Bukhari, Sahih Muslim and classical tafsirs. Hadith come from Bukhari and Muslim only.
 
 - **Ask AI about any Ayah** – tap "Ask AI ✦" on any verse for tafsir-grounded explanations, follow-up questions, context, grammar, and related verses
 - **AI Semantic Search** – search the Quran by concept (e.g. "patience", "gratitude", "story of Moses") — AI finds the most relevant verses and explains why each is relevant
 - **AI Memorization Coach** – generates personalized quizzes from your bookmarked ayahs in the app's current language (Arabic or English), weighted toward verses you've gotten wrong
-- **AI Miracle Insights** – tap "Ask AI ✦" on any Quran miracle card for deep scholarly explanations with follow-up questions
+- **AI Miracle Insights** – tap "Ask AI ✦" on any Quran miracle card to see what the classical tafsirs say about its verses, with follow-up questions
 - **AI Hadith Reflection** – tap "✦ AI Reflection" on the daily hadith for a personal reflection with practical action
-- **AI Athkar Explanation** – tap "AI ✦" on any dhikr for meaning, spiritual significance, and hadith references
+- **AI Athkar Explanation** – tap "AI ✦" on any dhikr for the meaning of its words, and what the Quran, Bukhari and Muslim report about it
 
 All AI responses follow the app's selected language. Responses for search and insights are cached on the device for up to 7 days (newest 60 kept, older ones cleaned up automatically), your last 20 Ask questions are remembered, and heard ayah audio is capped at 200 MB. None of this is part of the app download.
 

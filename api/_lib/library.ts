@@ -31,7 +31,7 @@ export interface Library {
 
 /** Books every question searches. Tafsir is only added for a question about one verse. */
 export const SEARCHED = ['quran', 'Bukhari.Sahih', 'Muslim.Sahih'];
-const TAFSIR = 'Suyuti.TafsirJalalayn';
+export const TAFSIR = 'Suyuti.TafsirJalalayn';
 const PER_LIST = 6;
 const PER_SOURCE = 6;
 
@@ -82,7 +82,7 @@ export function loadLibrary(path = join(process.cwd(), 'api/_data/library.json.g
 }
 
 /** BM25 over passages matching every word (or any word) of the term, in one book. */
-function search(library: Library, words: string[], source: string, every: boolean): number[] {
+function search(library: Library, words: string[], source: string, every: boolean, limit: number): number[] {
   const scores = new Map<number, number>();
   const hits = new Map<number, number>();
   const total = library.passages.length;
@@ -108,11 +108,15 @@ function search(library: Library, words: string[], source: string, every: boolea
   return [...scores.keys()]
     .filter((doc) => !every || hits.get(doc) === words.length)
     .sort((a, b) => scores.get(b)! - scores.get(a)!)
-    .slice(0, PER_LIST);
+    .slice(0, limit);
 }
 
 /** Search each book with each term, then merge so passages found by several terms rank first. */
-export function retrieve(library: Library, terms: string[]): Passage[] {
+export function retrieve(
+  library: Library,
+  terms: string[],
+  { sources = SEARCHED, perList = PER_LIST, perSource = PER_SOURCE } = {},
+): Passage[] {
   const score = new Map<number, number>();
   const bump = (doc: number, by: number) => score.set(doc, (score.get(doc) ?? 0) + by);
 
@@ -122,12 +126,12 @@ export function retrieve(library: Library, terms: string[]): Passage[] {
     const words = content.length ? content : all;
     if (!words.length) continue;
 
-    for (const source of SEARCHED) {
+    for (const source of sources) {
       // every word first, then any word
-      const found = search(library, words, source, true);
-      if (found.length < PER_LIST) {
-        for (const doc of search(library, words, source, false)) {
-          if (found.length < PER_LIST && !found.includes(doc)) found.push(doc);
+      const found = search(library, words, source, true, perList);
+      if (found.length < perList) {
+        for (const doc of search(library, words, source, false, perList)) {
+          if (found.length < perList && !found.includes(doc)) found.push(doc);
         }
       }
       // The exact wording counts for most: otherwise long passages lose to short ones sharing one word
@@ -141,14 +145,69 @@ export function retrieve(library: Library, terms: string[]): Passage[] {
     }
   }
 
-  return SEARCHED.flatMap((source) =>
+  return sources.flatMap((source) =>
     [...score.keys()]
       .filter((doc) => library.passages[doc].source === source)
       .sort((a, b) => score.get(b)! - score.get(a)!)
-      .slice(0, PER_SOURCE),
+      .slice(0, perSource),
   )
     .sort((a, b) => score.get(b)! - score.get(a)!)
     .map((doc) => library.passages[doc]);
+}
+
+/** How many passages of each long tafsir one question may use */
+const PER_TAFSIR: Record<string, number> = {
+  'IbnKathir.TafsirQuran': 2,
+  'Tabari.JamicBayan': 2,
+  'AbuCabdAllahQurtubi.JamicLiAhkamQuran': 2,
+  'IbnAhmadWahidiNaysaburi.AsbabNuzul': 2,
+  'IbnAhmadWahidiNaysaburi.WajizFiTafsir': 1,
+};
+// Running commentaries, where the passage before a verse usually carries on into
+// it. A reason of revelation or a short gloss for another verse would mislead.
+const CONTINUOUS = ['IbnKathir.TafsirQuran', 'Tabari.JamicBayan'];
+
+type TafsirRow = [string, number, number, number, number, number, string];
+
+/**
+ * The long tafsirs on one verse: for each book, the passages that share the most
+ * words with the question, in the book's own order.
+ */
+export function tafsirPassages(
+  verseKey: string,
+  terms: string[],
+  dir = join(process.cwd(), 'api/_data/tafsir'),
+): Passage[] {
+  const [sura, aya] = verseKey.split(':').map(Number);
+  const path = join(dir, `${sura}.json.gz`);
+  if (!sura || !aya || !existsSync(path)) return [];
+  const data = JSON.parse(gunzipSync(readFileSync(path)).toString('utf8')) as {
+    sources: string[];
+    passages: TafsirRow[];
+  };
+  const wanted = [...new Set(terms.flatMap((t) => norm(t).split(' ')).filter((w) => w && !STOP.has(w)).map(stemWord))];
+
+  return data.sources.flatMap((source, index) => {
+    const book = data.passages.filter((row) => row[1] === index);
+    let rows = book.filter((row) => row[2] <= aya && row[3] >= aya);
+    let nearby = false;
+    if (!rows.length && CONTINUOUS.includes(source)) {
+      rows = book.filter((row) => row[3] < aya).slice(-1);
+      nearby = true;
+    }
+    const score = (row: TafsirRow) => {
+      const words = new Set(norm(row[6]).split(' ').map(stemWord));
+      return wanted.filter((w) => words.has(w)).length;
+    };
+    return rows
+      .map((row, order) => ({ row, order, score: rows.length > 1 ? score(row) : 0 }))
+      .sort((a, b) => b.score - a.score || a.order - b.order)
+      .slice(0, PER_TAFSIR[source] ?? 1)
+      .sort((a, b) => a.order - b.order)
+      .map(({ row: [id, , from, to, volume, page, text] }) => ({
+        id, source, sura, aya: from, ayaTo: to, number: 0, volume, page, text, extra: nearby ? 'nearby' : '',
+      }));
+  });
 }
 
 /** A verse and its short explanation, for a question asked from that verse. */

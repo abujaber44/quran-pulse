@@ -5,3 +5,17 @@ ios
 assets
 screenshots
 .env*
+
+# The site serves any uploaded file that is not a function, so keep out
+# private notes, local tool settings and anything that could hold a secret
+docs
+**/.claude
+.vscode
+.github
+credentials.json
+*.p8
+*.p12
+*.mobileprovision
+*.jks
+*.keystore
+*service-account*.json

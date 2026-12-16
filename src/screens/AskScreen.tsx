@@ -161,8 +161,19 @@ export default function AskScreen() {
 
   const reference = (s: AskSource) => {
     if (s.source === 'quran') return `${t.sourceQuran} · ${surahName(s.sura)} ${s.sura}:${s.aya}`;
-    if (s.source === 'Suyuti.TafsirJalalayn') return `${t.sourceJalalayn} · ${s.sura}:${s.aya}`;
-    const book = s.source === 'Bukhari.Sahih' ? t.sourceBukhari : t.sourceMuslim;
+    const book = ({
+      'Bukhari.Sahih': t.sourceBukhari,
+      'Muslim.Sahih': t.sourceMuslim,
+      'Suyuti.TafsirJalalayn': t.sourceJalalayn,
+      'IbnKathir.TafsirQuran': t.sourceIbnKathir,
+      'Tabari.JamicBayan': t.sourceTabari,
+      'AbuCabdAllahQurtubi.JamicLiAhkamQuran': t.sourceQurtubi,
+      'IbnAhmadWahidiNaysaburi.AsbabNuzul': t.sourceAsbab,
+      'IbnAhmadWahidiNaysaburi.WajizFiTafsir': t.sourceWajiz,
+    } as Record<string, string>)[s.source] ?? s.source;
+    if (s.sura > 0) return `${book} · ${s.sura}:${s.aya}`;
+    // Some editions have no page numbers
+    if (!s.volume || !s.page) return book;
     return `${book} · ${t.askVolumePage.replace('{volume}', String(s.volume)).replace('{page}', String(s.page))}`;
   };
 

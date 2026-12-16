@@ -1,0 +1,135 @@
+/// <reference types="node" />
+// The passages here are made up: book texts stay out of the public repository.
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { answerQuestion, asText, keepSupported, type ModelCall } from './answer';
+import { findVerses } from './find';
+import { bukhariPassage, dhikrTerms, explainDhikr, explainMiracle } from './insight';
+import { buildLibrary, tafsirPassages, type Passage } from './library';
+
+const passage = (id: string, source: string, text: string, sura = 0, aya = 0): Passage => ({
+  id, source, sura, aya, ayaTo: aya, number: 0, volume: 1, page: 2, text, extra: source === 'quran' ? text : '',
+});
+const library = buildLibrary([
+  passage('quran:2:1', 'quran', 'نص تجريبي عن الصبر', 2, 1),
+  passage('quran:2:2', 'quran', 'نص تجريبي عن الشكر', 2, 2),
+  passage('b:1', 'Bukhari.Sahih', 'حديث تجريبي عن الصبر'),
+]);
+
+const dir = mkdtempSync(join(tmpdir(), 'tafsir-'));
+writeFileSync(
+  join(dir, '2.json.gz'),
+  gzipSync(JSON.stringify({
+    sources: ['IbnKathir.TafsirQuran', 'IbnAhmadWahidiNaysaburi.AsbabNuzul'],
+    passages: [
+      ['k1', 0, 1, 1, 1, 5, 'شرح اول'],
+      ['k2', 0, 1, 1, 1, 6, 'شرح ثان'],
+      ['k3', 0, 1, 1, 1, 7, 'شرح الصبر'],
+      ['a1', 1, 1, 1, 1, 8, 'سبب تجريبي'],
+    ],
+  })),
+);
+
+/** Answers the search-word step with `terms`, the next with `reply`. */
+const stub = (reply: unknown, seen: string[] = []): ModelCall => async ({ content }) => {
+  seen.push(content);
+  return JSON.stringify(seen.length === 1 ? { terms: ['الصبر'] } : reply);
+};
+
+describe('tafsir lookup', () => {
+  it('keeps the passages closest to the question, in book order', () => {
+    expect(tafsirPassages('2:1', ['الصبر'], dir).map((p) => p.id)).toEqual(['k1', 'k3', 'a1']);
+  });
+
+  it('falls back to the earlier passage only in running commentaries', () => {
+    const found = tafsirPassages('2:2', [], dir);
+    expect(found.map((p) => [p.id, p.extra])).toEqual([['k3', 'nearby']]);
+  });
+});
+
+describe('answers', () => {
+  const reply = {
+    found: true,
+    answer: 'Patience matters [P1]. Unsupported claim [P2].',
+    citations: [{ passage: 'P1', quote: 'عن الصبر' }, { passage: 'P2', quote: 'words that are not there' }],
+  };
+
+  it('adds the long tafsirs only when asked to', async () => {
+    const without: string[] = [];
+    const withThem: string[] = [];
+    const input = { question: 'q', lang: 'en' as const, verseKey: '2:1', tafsirDir: dir };
+    await answerQuestion(library, stub(reply, without), input);
+    await answerQuestion(library, stub(reply, withThem), { ...input, tafsir: true });
+    expect(without[1]).not.toContain('Tafsir Ibn Kathir');
+    expect(withThem[1]).toContain('Tafsir Ibn Kathir 2:1');
+  });
+
+  it('passes earlier turns on without their numbers or source list', async () => {
+    const seen: string[] = [];
+    await answerQuestion(library, stub(reply, seen), {
+      question: 'and then?', lang: 'en',
+      history: [{ role: 'assistant', content: 'Before [1].\n\nSources:\n[1] Quran, 2:1' }],
+    });
+    expect(seen[0]).toContain('Answered: Before .');
+    expect(seen[0]).not.toContain('Sources:');
+  });
+
+  it('writes one block of text that lists only confirmed sources', async () => {
+    const result = await answerQuestion(library, stub(reply), { question: 'q', lang: 'en', verseKey: '2:1' });
+    const text = asText(result, 'en');
+    expect(text).toContain('Patience matters [1].');
+    expect(text).toContain('Sources:\n[1] Quran, 2:1\n«عن الصبر»');
+    expect(text).not.toContain('Unsupported claim');
+  });
+
+  it('drops notes that mention a passage number', () => {
+    expect(keepSupported('A verse [P1] [P2 continues it; see P1].', new Map([['P1', 1]]))).toBe('A verse [1].');
+  });
+
+  it('leaves out page numbers an edition does not have', () => {
+    const source = { n: 1, id: 'm', source: 'Muslim.Sahih', sura: 0, aya: 0, volume: 0, page: 0, text: 't', quote: 'q' };
+    expect(asText({ status: 'answered', answer: 'a', sources: [source] }, 'en')).toContain('[1] Sahih Muslim\n«q»');
+  });
+
+  it('never returns an empty block', () => {
+    expect(asText({ status: 'unverified', answer: '', sources: [] }, 'ar')).toContain('لم أتمكن');
+  });
+});
+
+describe('finding verses', () => {
+  it('drops verses the search did not turn up', async () => {
+    const results = [
+      { verseKey: '9:9', surahName: 'x', relevance: 'invented' },
+      { verseKey: '2:1', surahName: 'y', relevance: 'found' },
+    ];
+    expect(await findVerses(library, stub({ results }), 'patience', 'en')).toEqual([
+      { surahId: 2, ayahNumber: 1, verseKey: '2:1', surahName: 'y', relevance: 'found' },
+    ]);
+  });
+});
+
+describe('short explanations', () => {
+  it('finds the Bukhari passage that holds a hadith', () => {
+    expect(bukhariPassage(library, 'تجريبي عن الصبر')?.id).toBe('b:1');
+    expect(bukhariPassage(library, 'كلام غير موجود هنا')).toBeUndefined();
+  });
+
+  it('searches with the words of the dhikr', () => {
+    expect(dhikrTerms('سبحان الله وبحمده، سبحان الله العظيم')).toEqual(['سبحان الله وبحمده', 'سبحان الله العظيم']);
+  });
+
+  it('keeps the meaning of a dhikr the books do not mention', async () => {
+    const reply = { found: true, answer: 'It means patience.', citations: [] };
+    const result = await explainDhikr(library, async () => JSON.stringify(reply), { title: 't', text: 'الصبر جميل', repetitions: '1' }, 'en');
+    expect(result).toMatchObject({ status: 'answered', answer: 'It means patience.', sources: [] });
+  });
+
+  it('shows no miracle explanation that cites nothing', async () => {
+    const reply = { found: true, answer: 'Proven by science.', citations: [] };
+    const card = { title: 't', summary: '', detail: '', ayahRefs: ['2:1'], followUp: '', history: [] };
+    const result = await explainMiracle(library, async () => JSON.stringify(reply), card, 'en', dir);
+    expect(result).toMatchObject({ status: 'unverified', answer: '' });
+  });
+});
