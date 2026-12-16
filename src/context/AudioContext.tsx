@@ -8,6 +8,7 @@ import { useSettings } from './SettingsContext';
 import { useThemedAlert } from './ThemedAlertContext';
 import { useLanguage } from '../i18n';
 import { logAudioEvent } from '../services/audioDebugService';
+import { claimLockScreen } from '../services/lockScreenOwner';
 
 interface Reciter {
   id: string;
@@ -187,6 +188,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       setDurationMillis(0);
       player.replace({ uri: localUri ?? remoteUri });
       player.play();
+      claimLockScreen(player);
       player.setActiveForLockScreen(
         true,
         { title: `${t.actionSurah} ${surah} · ${t.ayah} ${ayah}`, artist: selectedReciter.name, albumTitle: 'Quran Pulse' },

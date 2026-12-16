@@ -33,6 +33,7 @@ import { onFullAthanStart } from '../services/fullAthanService';
 import { useLanguage } from '../i18n';
 import { MORNING_ATHKAR, EVENING_ATHKAR } from '../data/athkar';
 import { ltr } from '../utils/ltr';
+import { claimLockScreen } from '../services/lockScreenOwner';
 
 interface AllahName {
   number: number;
@@ -185,6 +186,7 @@ export default function AthkarScreen({ route }: any) {
     }
 
     try {
+      claimLockScreen(athkarPlayer);
       athkarPlayer.setActiveForLockScreen(
         true,
         {

@@ -110,7 +110,9 @@ object CountdownStore {
 
     val builder = Notification.Builder(context, CHANNEL_ID)
       .setSmallIcon(icon)
-      .setContentTitle(entry.title)
+      // Samsung draws the countdown right against the title, so leave a gap.
+      // An em space, which works for right-to-left titles too.
+      .setContentTitle("${entry.title}\u2003")
       .setContentText(entry.body)
       .setColor(0xFF27AE60.toInt())
       .setOngoing(true)

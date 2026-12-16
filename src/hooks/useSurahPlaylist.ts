@@ -1,10 +1,12 @@
 import { createAudioPlaylist, type AudioPlaylist, type AudioPlaylistStatus } from 'expo-audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import { configurePlaybackAudio } from '../services/audioMode';
 import { getDownloadedSurahIds, getLocalSurahAudioUri } from '../services/audioDownloadService';
 import { getSurahAudioUrl } from '../services/quranApi';
 import { logAudioEvent } from '../services/audioDebugService';
 import { onFullAthanStart } from '../services/fullAthanService';
+import { claimLockScreen } from '../services/lockScreenOwner';
 
 const SURAH_COUNT = 114;
 const LOAD_TIMEOUT_MS = 20_000;
@@ -50,6 +52,9 @@ export function useSurahPlaylist(onLoadError: () => void) {
     try {
       current.playlist.pause();
       current.playlist.destroy();
+      // destroy() leaves the native player behind with a paused media session,
+      // which hides the next one on Android
+      if (Platform.OS === 'android') current.playlist.release();
     } catch {
       // Already released.
     }
@@ -128,12 +133,16 @@ export function useSurahPlaylist(onLoadError: () => void) {
   useEffect(() => onFullAthanStart(() => playlistRef.current?.playlist.pause()), []);
 
   const showOnLockScreen = useCallback((track: LockScreenTrack) => {
+    const playlist = playlistRef.current?.playlist;
+    if (!playlist) return;
     try {
-      playlistRef.current?.playlist.setActiveForLockScreen(
-        true,
-        { ...track, albumTitle: 'Quran Pulse' },
-        { showNextTrack: true, showPreviousTrack: true },
-      );
+      const metadata = { ...track, albumTitle: 'Quran Pulse' };
+      const isNew = claimLockScreen(playlist);
+      if (Platform.OS === 'android' && !isNew) {
+        playlist.updateLockScreenMetadata(metadata);
+      } else {
+        playlist.setActiveForLockScreen(true, metadata, { showNextTrack: true, showPreviousTrack: true });
+      }
     } catch (error) {
       console.warn('Lock screen controls unavailable:', error);
     }
