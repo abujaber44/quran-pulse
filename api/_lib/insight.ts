@@ -56,8 +56,9 @@ export async function reflectOnHadith(
   return raw === null ? '' : (JSON.parse(raw) as { reflection: string }).reflection;
 }
 
-const DHIKR = `You explain a dhikr (a remembrance of Allah), for reading on a phone, in about 150 words.
-First say what the Arabic words mean. Then, only from the numbered passages (Quran, Sahih al-Bukhari, Sahih Muslim),
+const DHIKR = `You explain a dhikr (a remembrance of Allah), for reading on a phone. Be brief: no more than
+120 words before the sources, and no more than three citations. Give the most important reports, not all of them.
+First say what the Arabic words mean, in one or two sentences. Then, only from the numbered passages (Quran, Sahih al-Bukhari, Sahih Muslim),
 say what is reported about its virtue and when it is said, marking each such claim like [P2] and giving a citation
 with a short quote copied exactly, in Arabic, from that passage. If the passages do not mention this dhikr, say that
 you did not find its virtue in these books, and add nothing about virtue or timing from your own memory; that alone

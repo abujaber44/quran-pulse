@@ -93,6 +93,13 @@ describe('answers', () => {
     expect(asText({ status: 'answered', answer: 'a', sources: [source] }, 'en')).toContain('[1] Sahih Muslim\n«q»');
   });
 
+  it('shows Quran brackets for braces and credits the books', () => {
+    const source = { n: 1, id: 'j', source: 'Jalalayn', sura: 2, aya: 1, volume: 0, page: 0, text: 't', quote: '{ الصبر } معناه' };
+    const text = asText({ status: 'answered', answer: 'a', sources: [source] }, 'en');
+    expect(text).toContain('«﴿الصبر﴾ معناه»');
+    expect(text).toContain('CC BY-NC-SA 4.0');
+  });
+
   it('never returns an empty block', () => {
     expect(asText({ status: 'unverified', answer: '', sources: [] }, 'ar')).toContain('لم أتمكن');
   });

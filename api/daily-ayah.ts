@@ -1,12 +1,11 @@
-import Anthropic from '@anthropic-ai/sdk';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { quranBrackets } from './_lib/answer.js';
 import { guard, textList } from './_lib/guard.js';
 import { dailyReason } from './_lib/insight.js';
 import { loadLibrary, TAFSIR, versePassages } from './_lib/library.js';
 import { modelCall } from './_lib/model.js';
 import { arabicVerse, englishVerse } from './_lib/quran.js';
 
-const client = new Anthropic();
 const MODEL = 'claude-haiku-4-5';
 
 const SYSTEM_PROMPTS: Record<string, string> = {
@@ -29,6 +28,18 @@ Pick REAL verses only. Be thoughtful — connect the ayah to their reading patte
 - verseKey (مثل "2:255")
 
 اختر آيات حقيقية فقط. كن مدروساً — اربط الآية بأنماط قراءتهم أو الوقت من السنة.`,
+};
+
+const PICK = {
+  type: 'object',
+  properties: {
+    surahId: { type: 'integer' },
+    surahName: { type: 'string' },
+    ayahNumber: { type: 'integer' },
+    verseKey: { type: 'string' },
+  },
+  required: ['surahId', 'surahName', 'ayahNumber', 'verseKey'],
+  additionalProperties: false,
 };
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -55,23 +66,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const response = await client.messages.create({
-      model: MODEL,
-      max_tokens: 1024,
-      system: SYSTEM_PROMPTS[resolvedLang],
-      messages: [{ role: 'user', content: userContext }],
-    });
-
-    const textBlock = response.content.find((b): b is Anthropic.TextBlock => b.type === 'text');
-    const text = textBlock?.text ?? '{}';
-    const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
-
-    let result;
-    try {
-      result = JSON.parse(cleaned);
-    } catch {
-      return res.status(500).json({ error: 'Failed to parse AI response' });
-    }
+    // A fixed shape: asked for bare JSON, the model now and then wrote something else
+    const raw = await modelCall(MODEL)({ system: SYSTEM_PROMPTS[resolvedLang], content: userContext, schema: PICK, effort: 'low' });
+    if (raw === null) return res.status(500).json({ error: 'Failed to generate daily ayah' });
+    const result = JSON.parse(raw) as { surahId: number; surahName: string; ayahNumber: number; verseKey: string };
 
     if (!result.surahId || !result.verseKey) {
       return res.status(500).json({ error: 'Invalid response from AI' });
@@ -84,7 +82,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const verse = passages.find((p) => p.source === 'quran');
     const meaning = passages.find((p) => p.source === TAFSIR)?.text ?? '';
     const arabicText = await arabicVerse(result.verseKey);
-    const translation = resolvedLang === 'ar' ? meaning : await englishVerse(result.verseKey);
+    const translation = resolvedLang === 'ar' ? meaning && quranBrackets(meaning) : await englishVerse(result.verseKey);
     if (!library || !verse || !arabicText || !translation) {
       return res.status(500).json({ error: 'Invalid response from AI' });
     }

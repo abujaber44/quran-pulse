@@ -91,6 +91,15 @@ const recap = (history: ChatMessage[]): string =>
     .map((m) => `${m.role === 'user' ? 'Asked' : 'Answered'}: ${m.content.split(/\n\n(?:Sources|المصادر):\n/)[0].replace(/\[\d+\]/g, '').slice(0, 800)}`)
     .join('\n');
 
+/** al-Jalalayn and others set the Quran's words off in braces: show Quran brackets. */
+export const quranBrackets = (text: string) => text.replace(/\{\s*/g, '﴿').replace(/\s*\}/g, '﴾');
+
+// The books' licence asks for this wherever their words are shown
+const CREDIT = {
+  en: 'Quran text: Tanzil (tanzil.net). Books: OpenITI editions, CC BY-NC-SA 4.0.',
+  ar: 'نص القرآن: تنزيل (tanzil.net). الكتب: نسخ OpenITI، برخصة CC BY-NC-SA 4.0.',
+};
+
 /**
  * A result as one block of text, for the ayah chat, which shows nothing but text
  * (installed copies of the app included).
@@ -109,9 +118,10 @@ export function asText(result: AskResult, lang: 'en' | 'ar'): string {
     // Some editions have no page numbers
     const where = s.sura ? `${s.sura}:${s.aya}`
       : s.volume && s.page ? (ar ? `ج${s.volume} ص${s.page}` : `vol. ${s.volume}, p. ${s.page}`) : '';
-    return `[${s.n}] ${name}${where ? `${ar ? '،' : ','} ${where}` : ''}\n«${s.quote}»`;
+    return `[${s.n}] ${name}${where ? `${ar ? '،' : ','} ${where}` : ''}\n«${quranBrackets(s.quote)}»`;
   });
-  return [notice, result.answer, list.length ? `${ar ? 'المصادر' : 'Sources'}:\n${list.join('\n')}` : '']
+  const sources = list.length ? `${ar ? 'المصادر' : 'Sources'}:\n${list.join('\n')}\n${CREDIT[lang]}` : '';
+  return [notice, result.answer, sources]
     .filter(Boolean)
     .join('\n\n');
 }
