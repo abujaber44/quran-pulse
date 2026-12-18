@@ -1,11 +1,6 @@
 import ActivityKit
 import ExpoModulesCore
 
-// How long a countdown stays after its prayer. iOS cannot end a Live Activity at a set
-// time while the app is not running, so this is when it goes stale (and the widget
-// empties itself) and when the app removes it the next time it wakes.
-private let lingerSeconds: TimeInterval = 120
-
 public class PrayerCountdownModule: Module {
   public func definition() -> ModuleDefinition {
     Name("PrayerCountdown")
@@ -29,7 +24,7 @@ public class PrayerCountdownModule: Module {
       let attributes = PrayerCountdownAttributes(prayerName: prayerName)
       let content = ActivityContent(
         state: PrayerCountdownAttributes.ContentState(prayerDate: prayerDate),
-        staleDate: prayerDate.addingTimeInterval(lingerSeconds)
+        staleDate: prayerDate
       )
 
       if start <= Date() {
@@ -50,12 +45,12 @@ public class PrayerCountdownModule: Module {
       }
     }
 
-    // Removes countdowns that have not appeared yet and those that stayed long enough after their prayer.
+    // Removes countdowns that have not appeared yet and those whose prayer has passed.
     // With `all`, removes the ones still counting down too.
     AsyncFunction("clear") { (all: Bool) async in
       guard #available(iOS 26.0, *) else { return }
       for activity in Activity<PrayerCountdownAttributes>.activities {
-        if all || activity.activityState == .pending || activity.content.state.prayerDate.addingTimeInterval(lingerSeconds) <= Date() {
+        if all || activity.activityState == .pending || activity.content.state.prayerDate <= Date() {
           await activity.end(nil, dismissalPolicy: .immediate)
         }
       }
