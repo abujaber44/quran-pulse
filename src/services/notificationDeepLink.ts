@@ -60,11 +60,13 @@ export function handleNotificationResponse(
   const source = typeof data.source === 'string' ? data.source : '';
   const targetScreen = typeof data.targetScreen === 'string' ? data.targetScreen : '';
 
+  const isAthan = source === 'athan' || source === 'athan-test';
+  const aroundAthan = isWithinFullAthanWindow(response.notification.date, Date.now());
+  // Tapped long after the athan: just open the app, wherever it was
+  if (isAthan && !aroundAthan) return;
+
   // 'athan-test' is the diagnostics button, so this can be tried at any time
-  if (
-    (source === 'athan' || source === 'athan-test') &&
-    isWithinFullAthanWindow(response.notification.date, Date.now())
-  ) {
+  if (isAthan) {
     const prayerName = typeof data.prayerName === 'string' ? data.prayerName : '';
     playFullAthan(prayerName, response.notification.date).catch((error) => console.warn('Full athan failed to play:', error));
   }

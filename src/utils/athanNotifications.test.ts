@@ -6,10 +6,10 @@ describe('isWithinFullAthanWindow', () => {
 
   it('plays for a tap soon after the athan', () => {
     expect(isWithinFullAthanWindow(delivered, delivered + minutes(1))).toBe(true);
-    expect(isWithinFullAthanWindow(delivered, delivered + minutes(30))).toBe(true);
+    expect(isWithinFullAthanWindow(delivered, delivered + minutes(5))).toBe(true);
   });
 
   it('stays quiet for an old notification', () => {
-    expect(isWithinFullAthanWindow(delivered, delivered + minutes(31))).toBe(false);
+    expect(isWithinFullAthanWindow(delivered, delivered + minutes(6))).toBe(false);
   });
 });

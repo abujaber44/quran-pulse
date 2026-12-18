@@ -35,8 +35,9 @@ const formatLocalDateKey = (date: Date): string => {
 export const buildAthanNotificationId = (prayerName: string, date: Date): string =>
   `${ATHAN_NOTIFICATION_ID_PREFIX}${prayerName.toLowerCase()}-${formatLocalDateKey(date)}`;
 
-// Tapping an athan notification plays the full athan, but not one tapped hours later
-const FULL_ATHAN_TAP_WINDOW_MS = 30 * 60 * 1000;
+// Tapping an athan notification plays the full athan (about 3 minutes), but only around
+// the time of the athan: later than this, a tap just opens the app
+const FULL_ATHAN_TAP_WINDOW_MS = 5 * 60 * 1000;
 
 export const isWithinFullAthanWindow = (deliveredAt: number, now: number): boolean =>
   now - deliveredAt <= FULL_ATHAN_TAP_WINDOW_MS;

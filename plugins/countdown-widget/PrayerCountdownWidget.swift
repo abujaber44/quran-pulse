@@ -25,21 +25,20 @@ private struct Logo: View {
 struct PrayerCountdownLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: PrayerCountdownAttributes.self) { context in
-      // Lock Screen and banner
-      HStack(spacing: 12) {
-        Logo(size: 48)
-        VStack(alignment: .leading, spacing: 2) {
-          Text("Quran Pulse").font(.caption.weight(.semibold)).foregroundStyle(teal)
-          if context.isStale {
-            Text("It's time for \(context.attributes.prayerName)").font(.headline)
-          } else {
+      // Lock Screen and banner. Once stale (2 minutes after the prayer) there is nothing to
+      // show: iOS keeps the activity until the app removes it, so it empties itself.
+      if context.isStale {
+        Color.clear.frame(height: 1).activityBackgroundTint(.clear)
+      } else {
+        HStack(spacing: 12) {
+          Logo(size: 48)
+          VStack(alignment: .leading, spacing: 2) {
+            Text("Quran Pulse").font(.caption.weight(.semibold)).foregroundStyle(teal)
             Text("Until \(context.attributes.prayerName)").font(.headline)
             Text(context.state.prayerDate, style: .time).font(.subheadline).opacity(0.7)
           }
-        }
-        .foregroundStyle(.white)
-        Spacer(minLength: 0)
-        if !context.isStale {
+          .foregroundStyle(.white)
+          Spacer(minLength: 0)
           timer(to: context.state.prayerDate)
             .font(.system(size: 34, weight: .semibold, design: .rounded))
             .monospacedDigit()
@@ -47,20 +46,21 @@ struct PrayerCountdownLiveActivity: Widget {
             .multilineTextAlignment(.trailing)
             .frame(maxWidth: 118)
         }
+        .padding(16)
+        .activityBackgroundTint(navy)
+        .activitySystemActionForegroundColor(.white)
       }
-      .padding(16)
-      .activityBackgroundTint(navy)
-      .activitySystemActionForegroundColor(.white)
     } dynamicIsland: { context in
       DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          Logo(size: 44)
+          if !context.isStale { Logo(size: 44) }
         }
         DynamicIslandExpandedRegion(.center) {
-          VStack(spacing: 2) {
-            Text("Quran Pulse").font(.caption.weight(.semibold)).foregroundStyle(teal)
-            Text(context.isStale ? "It's time for \(context.attributes.prayerName)" : "Until \(context.attributes.prayerName)")
-              .font(.headline)
+          if !context.isStale {
+            VStack(spacing: 2) {
+              Text("Quran Pulse").font(.caption.weight(.semibold)).foregroundStyle(teal)
+              Text("Until \(context.attributes.prayerName)").font(.headline)
+            }
           }
         }
         DynamicIslandExpandedRegion(.bottom) {
@@ -73,15 +73,17 @@ struct PrayerCountdownLiveActivity: Widget {
           }
         }
       } compactLeading: {
-        Logo(size: 22)
+        if !context.isStale { Logo(size: 22) }
       } compactTrailing: {
-        timer(to: context.state.prayerDate)
-          .monospacedDigit()
-          .foregroundStyle(gold)
-          .multilineTextAlignment(.trailing)
-          .frame(maxWidth: 52)
+        if !context.isStale {
+          timer(to: context.state.prayerDate)
+            .monospacedDigit()
+            .foregroundStyle(gold)
+            .multilineTextAlignment(.trailing)
+            .frame(maxWidth: 52)
+        }
       } minimal: {
-        Logo(size: 22)
+        if !context.isStale { Logo(size: 22) }
       }
       .keylineTint(gold)
     }
