@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { answerQuestion, asText, keepSupported, type ModelCall } from './answer';
 import { findVerses } from './find';
 import { bukhariPassage, dhikrTerms, explainDhikr, explainMiracle } from './insight';
-import { buildLibrary, tafsirPassages, type Passage } from './library';
+import { buildLibrary, expandWithTafsir, tafsirPassages, TAFSIR, type Passage } from './library';
 
 const passage = (id: string, source: string, text: string, sura = 0, aya = 0): Passage => ({
   id, source, sura, aya, ayaTo: aya, number: 0, volume: 1, page: 2, text, extra: source === 'quran' ? text : '',
@@ -165,5 +165,51 @@ describe('short explanations', () => {
     const card = { title: 't', summary: '', detail: '', ayahRefs: ['2:1'], followUp: '', history: [] };
     const result = await explainMiracle(library, async () => JSON.stringify(reply), card, 'en', dir);
     expect(result).toMatchObject({ status: 'unverified', answer: '' });
+  });
+});
+
+describe('tafsir for every question', () => {
+  const withShort = buildLibrary([
+    passage('quran:2:1', 'quran', 'نص تجريبي عن الصبر', 2, 1),
+    passage('quran:2:2', 'quran', 'نص تجريبي عن الشكر', 2, 2),
+    passage('j:2:1', TAFSIR, 'شرح موجز للآية الاولى', 2, 1),
+    passage('b:1', 'Bukhari.Sahih', 'حديث تجريبي عن الصبر'),
+  ]);
+  const plan = (terms: string[], verses: string[] = []) => ({ terms, verses });
+  const listingOf = async (ask: Parameters<typeof answerQuestion>[2], model: unknown) => {
+    const seen: string[] = [];
+    await answerQuestion(withShort, async ({ content }) => {
+      seen.push(content);
+      return JSON.stringify(seen.length === 1 ? model : { found: false, answer: '', citations: [] });
+    }, ask);
+    return seen[1];
+  };
+
+  it('reads the commentary on the verses a search found, long books only when allowed', () => {
+    const found = withShort.passages.filter((p) => p.source === 'quran');
+    const short = expandWithTafsir(withShort, found, ['الصبر'], { dir });
+    expect(short.map((p) => p.id)).toEqual(['j:2:1']);
+    const long = expandWithTafsir(withShort, found, ['الصبر'], { long: true, dir });
+    expect(long[0].id).toBe('j:2:1');
+    expect(long.some((p) => p.source === 'IbnKathir.TafsirQuran')).toBe(true);
+  });
+
+  it('labels every passage as Quran, hadith or tafsir for the model', async () => {
+    const listing = await listingOf({ question: 'q', lang: 'en', tafsir: true, tafsirDir: dir }, plan(['الصبر']));
+    expect(listing).toMatch(/\[P\d+\] Quran 2:1 \(Quran\)/);
+    expect(listing).toMatch(/Sahih al-Bukhari \(hadith\)/);
+    expect(listing).toMatch(/Tafsir Ibn Kathir 2:1 \(tafsir: a scholar's commentary, not revelation\)/);
+  });
+
+  it('pulls in the verse a question names, and ignores a reference the books do not have', async () => {
+    const named = await listingOf({ question: 'q', lang: 'en', tafsir: true, tafsirDir: dir }, plan(['شيء'], ['2:2', '99:9']));
+    expect(named).toContain('Quran 2:2');
+    expect(named).not.toContain('99:9');
+  });
+
+  it('leaves the long tafsirs out for an app that cannot name them', async () => {
+    const listing = await listingOf({ question: 'q', lang: 'en', tafsir: false, tafsirDir: dir }, plan(['الصبر']));
+    expect(listing).toContain('Tafsir al-Jalalayn 2:1');
+    expect(listing).not.toContain('Ibn Kathir');
   });
 });

@@ -4,7 +4,9 @@ import type { ModelCall } from './answer.js';
 const client = new Anthropic();
 
 /** The model that writes answers from the books. */
-export const ANSWER_MODEL = process.env.ASK_MODEL ?? 'claude-opus-5-5';
+// Sonnet costs half of Opus. Every quote is still checked against the books, so the model
+// writes the answer but cannot make a claim the books do not back. Set ASK_MODEL to change it.
+export const ANSWER_MODEL = process.env.ASK_MODEL ?? 'claude-sonnet-5-5';
 
 /** A call that must reply with the given JSON shape. */
 export const modelCall = (model: string): ModelCall => async ({ system, content, schema, effort }) => {

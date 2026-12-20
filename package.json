@@ -7,6 +7,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
+    "eval:ask": "ASK_EVAL=1 jest --runInBand --watchman=false api/_lib/eval.live.test.ts",
     "lint": "eslint --max-warnings=0 --ext .ts,.tsx App.tsx src",
     "test": "jest --runInBand --watchman=false",
     "check": "npm run lint && npm run typecheck && npm run test"

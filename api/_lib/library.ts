@@ -168,6 +168,21 @@ const PER_TAFSIR: Record<string, number> = {
 const CONTINUOUS = ['IbnKathir.TafsirQuran', 'Tabari.JamicBayan'];
 
 type TafsirRow = [string, number, number, number, number, number, string];
+interface SurahTafsir {
+  sources: string[];
+  passages: TafsirRow[];
+}
+
+// A story question reads the same few surahs again and again
+const surahCache = new Map<string, SurahTafsir>();
+function surahTafsir(path: string): SurahTafsir {
+  const cached = surahCache.get(path);
+  if (cached) return cached;
+  const data = JSON.parse(gunzipSync(readFileSync(path)).toString('utf8')) as SurahTafsir;
+  if (surahCache.size >= 12) surahCache.delete(surahCache.keys().next().value as string);
+  surahCache.set(path, data);
+  return data;
+}
 
 /**
  * The long tafsirs on one verse: for each book, the passages that share the most
@@ -177,14 +192,13 @@ export function tafsirPassages(
   verseKey: string,
   terms: string[],
   dir = join(process.cwd(), 'api/_data/tafsir'),
+  /** Passages to keep from each book, in place of the usual number */
+  perBook?: number,
 ): Passage[] {
   const [sura, aya] = verseKey.split(':').map(Number);
   const path = join(dir, `${sura}.json.gz`);
   if (!sura || !aya || !existsSync(path)) return [];
-  const data = JSON.parse(gunzipSync(readFileSync(path)).toString('utf8')) as {
-    sources: string[];
-    passages: TafsirRow[];
-  };
+  const data = surahTafsir(path);
   const wanted = [...new Set(terms.flatMap((t) => norm(t).split(' ')).filter((w) => w && !STOP.has(w)).map(stemWord))];
 
   return data.sources.flatMap((source, index) => {
@@ -202,12 +216,36 @@ export function tafsirPassages(
     return rows
       .map((row, order) => ({ row, order, score: rows.length > 1 ? score(row) : 0 }))
       .sort((a, b) => b.score - a.score || a.order - b.order)
-      .slice(0, PER_TAFSIR[source] ?? 1)
+      .slice(0, perBook ?? PER_TAFSIR[source] ?? 1)
       .sort((a, b) => a.order - b.order)
       .map(({ row: [id, , from, to, volume, page, text] }) => ({
         id, source, sura, aya: from, ayaTo: to, number: 0, volume, page, text, extra: nearby ? 'nearby' : '',
       }));
   });
+}
+
+/**
+ * The commentary on the verses a search found, the way a reader would look a verse
+ * up in a tafsir. A story is told across many verses, and the tafsir of each is
+ * where the detail between them is. `long` adds the long tafsirs (one passage per
+ * book per verse); without it only the short one is added.
+ */
+export function expandWithTafsir(
+  library: Library,
+  found: Passage[],
+  terms: string[],
+  { long = false, verses = 4, dir }: { long?: boolean; verses?: number; dir?: string } = {},
+): Passage[] {
+  const taken = new Set<string>();
+  const out: Passage[] = [];
+  for (const p of found) {
+    if (p.source !== 'quran' || taken.has(p.id)) continue;
+    if (taken.size >= verses) break;
+    taken.add(p.id);
+    out.push(...library.passages.filter((q) => q.source === TAFSIR && q.sura === p.sura && q.aya <= p.aya && q.ayaTo >= p.aya));
+    if (long) out.push(...tafsirPassages(`${p.sura}:${p.aya}`, terms, dir, 1));
+  }
+  return out;
 }
 
 /** A verse and its short explanation, for a question asked from that verse. */
