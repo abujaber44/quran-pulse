@@ -78,6 +78,21 @@ describe('answers', () => {
     ]);
   });
 
+  it('offers a few follow-up questions with a plain answer, and no more than three', async () => {
+    const follow_ups = ['  What about hadith?  ', 'x', 'Explain 39:10', 'and more?', 'one too many'];
+    const result = await answerQuestion(library, stub({ ...reply, follow_ups }), { question: 'q', lang: 'en' });
+    expect(result.followUps).toEqual(['What about hadith?', 'Explain 39:10', 'and more?']);
+  });
+
+  it('gives no follow-ups when nothing was found', async () => {
+    const result = await answerQuestion(
+      library,
+      stub({ found: false, answer: 'Not in these books.', citations: [], follow_ups: ['Try this?'] }),
+      { question: 'q', lang: 'en' },
+    );
+    expect(result.followUps).toBeUndefined();
+  });
+
   it('passes earlier turns on without their numbers or source list', async () => {
     const seen: string[] = [];
     await answerQuestion(library, stub(reply, seen), {

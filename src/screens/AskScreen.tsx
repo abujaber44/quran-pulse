@@ -18,10 +18,10 @@ import { useLanguage } from '../i18n';
 import { useSettings } from '../context/SettingsContext';
 import { resolveArabicFontFamily } from '../theme/fonts';
 import { UI_COLORS, UI_RADII } from '../theme/ui';
-import { askWithSources, searchVerses, type AskResult, type AskSource, type SearchResult } from '../services/aiService';
+import AskChat from '../components/AskChat';
+import { searchVerses, type SearchResult } from '../services/aiService';
 import { AiConsentRequiredError, aiErrorMessage, requestAiConsent } from '../services/aiConsent';
 import { hydrateSearchResults } from '../services/aiVerses';
-import { addPastQuestion, clearPastQuestions, getPastQuestions, type PastQuestion } from '../services/askHistory';
 import { addSearchHistory, clearSearchHistory, getSearchHistory, type SearchHistoryItem } from '../services/searchHistoryService';
 import { fetchSurahs } from '../services/quranApi';
 import type { Surah } from '../types';
@@ -36,13 +36,8 @@ export default function AskScreen() {
   const arabicFont = resolveArabicFontFamily(settings.arabicFontFamily);
 
   const [mode, setMode] = useState<Mode>('ask');
-  const [question, setQuestion] = useState('');
   const [verseKey, setVerseKey] = useState<string | undefined>();
-  const [shown, setShown] = useState<PastQuestion | null>(null);
-  const [asking, setAsking] = useState(false);
-  const [askError, setAskError] = useState<string | null>(null);
-  const [past, setPast] = useState<PastQuestion[]>([]);
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [visit, setVisit] = useState(0);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [finding, setFinding] = useState(false);
@@ -50,16 +45,12 @@ export default function AskScreen() {
   const [searches, setSearches] = useState<SearchHistoryItem[]>([]);
   const [surahs, setSurahs] = useState<Surah[]>([]);
   const [needsConsent, setNeedsConsent] = useState(false);
-  // One each, so starting a search never cancels a question still being answered
-  const request = useRef<AbortController | null>(null);
   const findRequest = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    getPastQuestions().then(setPast);
     getSearchHistory().then(setSearches).catch(() => {});
     fetchSurahs().then((list) => setSurahs(list as Surah[])).catch(() => {});
     return () => {
-      request.current?.abort();
       findRequest.current?.abort();
     };
   }, []);
@@ -120,7 +111,7 @@ export default function AskScreen() {
     if (params.verseKey) {
       setMode('ask');
       setVerseKey(params.verseKey);
-      setShown(null);
+      setVisit((n) => n + 1);
     } else if (params.mode === 'find') {
       setMode('find');
       if (params.query) {
@@ -131,62 +122,14 @@ export default function AskScreen() {
     // Only a new visit should apply these, not a changed callback
   }, [params.verseKey, params.mode, params.query, params.nonce]);
 
-  const ask = async () => {
-    const wanted = question.trim();
-    if (!wanted || asking) return;
-    Keyboard.dismiss();
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    setAsking(true);
-    setAskError(null);
-    setShown(null);
-    setExpanded(null);
-    try {
-      const result: AskResult = await askWithSources(wanted, lang, verseKey, controller.signal);
-      const item = { question: wanted, verseKey, lang, askedAt: Date.now(), result };
-      setShown(item);
-      setPast(await addPastQuestion(item));
-    } catch (error) {
-      if (!controller.signal.aborted) setAskError(aiErrorMessage(error, t.askFailed));
-    } finally {
-      if (!controller.signal.aborted) setAsking(false);
-    }
-  };
-
   const openVerse = (surahId: number, ayah: number) => {
     const surah = surahs.find((s) => Number(s.id) === surahId);
     if (surah) navigation.navigate('Surah', { surah, surahs, initialAyah: ayah, scrollNonce: Date.now() });
   };
 
-  const reference = (s: AskSource) => {
-    if (s.source === 'quran') return `${t.sourceQuran} · ${surahName(s.sura)} ${s.sura}:${s.aya}`;
-    const book = ({
-      'Bukhari.Sahih': t.sourceBukhari,
-      'Muslim.Sahih': t.sourceMuslim,
-      'Suyuti.TafsirJalalayn': t.sourceJalalayn,
-      'IbnKathir.TafsirQuran': t.sourceIbnKathir,
-      'Tabari.JamicBayan': t.sourceTabari,
-      'AbuCabdAllahQurtubi.JamicLiAhkamQuran': t.sourceQurtubi,
-      'IbnAhmadWahidiNaysaburi.AsbabNuzul': t.sourceAsbab,
-      'IbnAhmadWahidiNaysaburi.WajizFiTafsir': t.sourceWajiz,
-    } as Record<string, string>)[s.source] ?? s.source;
-    if (s.sura > 0) return `${book} · ${s.sura}:${s.aya}`;
-    // Some editions have no page numbers
-    if (!s.volume || !s.page) return book;
-    return `${book} · ${t.askVolumePage.replace('{volume}', String(s.volume)).replace('{page}', String(s.page))}`;
-  };
-
-  const statusLine = (result: AskResult) =>
-    result.status === 'not_found' ? t.askNotFound
-      : result.status === 'declined' ? t.askDeclined
-        : result.status === 'unverified' ? t.askUnverified
-          : null;
-
-  return (
-    <GlassBackground>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-        <View style={styles.modes}>
+  const modeSwitch = (
+    <View style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }}>
+      <View style={styles.modes}>
           {(['ask', 'find'] as const).map((value) => (
             <TouchableOpacity
               key={value}
@@ -202,129 +145,19 @@ export default function AskScreen() {
           ))}
         </View>
 
-        {mode === 'ask' ? (
-          <>
-            {verseKey && (
-              <TouchableOpacity style={styles.chip} onPress={() => setVerseKey(undefined)} accessibilityRole="button">
-                <Text style={styles.chipText}>{t.askAboutVerse} {verseKey}</Text>
-                <Ionicons name="close" size={16} color={UI_COLORS.textMuted} />
-              </TouchableOpacity>
-            )}
-            <TextInput
-              style={[styles.input, styles.questionInput]}
-              placeholder={t.askPlaceholder}
-              placeholderTextColor={UI_COLORS.textLight}
-              value={question}
-              onChangeText={setQuestion}
-              maxLength={600}
-              multiline
-            />
-            <TouchableOpacity
-              style={[styles.button, (!question.trim() || asking) && styles.buttonDisabled]}
-              onPress={ask}
-              disabled={!question.trim() || asking}
-              accessibilityRole="button"
-            >
-              <Ionicons name="sparkles" size={18} color={UI_COLORS.white} />
-              <Text style={styles.buttonText}>{t.askButton}</Text>
-            </TouchableOpacity>
+    </View>
+  );
 
-            {!shown && !asking && !question.trim() && (
-              <View style={styles.intro}>
-                <View style={styles.introIcon}>
-                  <Ionicons name="library" size={26} color={UI_COLORS.gold} />
-                </View>
-                <Text style={styles.introText}>{t.askIntro}</Text>
-                <View style={styles.examples}>
-                  {[t.askExample1, t.askExample2, t.askExample3].map((example) => (
-                    <TouchableOpacity
-                      key={example}
-                      style={styles.example}
-                      onPress={() => setQuestion(example)}
-                      accessibilityRole="button"
-                    >
-                      <Text style={styles.exampleText}>{example}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-            )}
-
-            {asking && (
-              <View style={styles.loading}>
-                <ActivityIndicator color={UI_COLORS.tabActive} />
-                <Text style={styles.muted}>{t.askSearching}</Text>
-              </View>
-            )}
-            {askError && <Text style={styles.error}>{askError}</Text>}
-
-            {shown && (
-              <View style={styles.card}>
-                <Text style={styles.asked}>{shown.question}</Text>
-                {statusLine(shown.result) && <Text style={styles.status}>{statusLine(shown.result)}</Text>}
-                {!!shown.result.answer && <Text style={styles.answer} selectable>{shown.result.answer}</Text>}
-
-                {shown.result.sources.length > 0 && <Text style={styles.heading}>{t.askSources}</Text>}
-                {shown.result.sources.map((source) => {
-                  const open = expanded === source.id;
-                  return (
-                    <View key={source.id} style={styles.source}>
-                      <Text style={styles.reference}>[{source.n}] {reference(source)}</Text>
-                      <Text style={[styles.arabic, arabicFont ? { fontFamily: arabicFont } : null]} selectable>
-                        {open ? source.text : source.quote}
-                      </Text>
-                      <View style={styles.sourceActions}>
-                        {source.text !== source.quote && (
-                          <TouchableOpacity onPress={() => setExpanded(open ? null : source.id)} hitSlop={8}>
-                            <Text style={styles.link}>{open ? t.askShowLess : t.askShowFull}</Text>
-                          </TouchableOpacity>
-                        )}
-                        {source.sura > 0 && (
-                          <TouchableOpacity onPress={() => openVerse(source.sura, source.aya)} hitSlop={8}>
-                            <Text style={styles.link}>{t.askOpenVerse}</Text>
-                          </TouchableOpacity>
-                        )}
-                      </View>
-                    </View>
-                  );
-                })}
-
-                <Text style={styles.small}>{t.askDisclaimer}</Text>
-                {!!shown.result.answer && (
-                  <ReportAiButton feature="ask" content={`${shown.question}\n\n${shown.result.answer}`} light />
-                )}
-              </View>
-            )}
-
-            {past.length > 0 && (
-              <>
-                <View style={styles.headingRow}>
-                  <Text style={styles.heading}>{t.askPast}</Text>
-                  <TouchableOpacity onPress={() => clearPastQuestions().then(() => setPast([]))} hitSlop={8}>
-                    <Text style={styles.link}>{t.clearHistory}</Text>
-                  </TouchableOpacity>
-                </View>
-                <View style={styles.list}>
-                  {past.map((item, index) => (
-                    <TouchableOpacity
-                      key={item.askedAt}
-                      style={[styles.row, index > 0 && styles.rowDivider]}
-                      onPress={() => {
-                        setShown(item);
-                        setExpanded(null);
-                        setVerseKey(item.verseKey);
-                        setQuestion(item.question);
-                      }}
-                    >
-                      <Text style={styles.rowText} numberOfLines={2}>{item.question}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </>
-            )}
-            <Text style={styles.small}>{t.askCredit}</Text>
-          </>
-        ) : (
+  return (
+    <GlassBackground>
+      {/* Kept mounted while searching, so a question being answered is not lost */}
+      <View style={mode === 'ask' ? { flex: 1 } : { display: 'none' }}>
+        {modeSwitch}
+        <AskChat verseKey={verseKey} nonce={visit} surahs={surahs} onOpenVerse={openVerse} />
+      </View>
+      {mode !== 'ask' && (
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+          {modeSwitch}
           <>
             <TextInput
               style={styles.input}
@@ -414,8 +247,8 @@ export default function AskScreen() {
               </>
             )}
           </>
-        )}
-      </ScrollView>
+        </ScrollView>
+      )}
     </GlassBackground>
   );
 }

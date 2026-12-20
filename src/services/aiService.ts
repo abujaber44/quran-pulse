@@ -154,8 +154,15 @@ export interface AskResult {
   status: 'answered' | 'not_found' | 'declined' | 'unverified';
   answer: string;
   sources: AskSource[];
+  /** Questions the reader may want to ask next */
+  followUps?: string[];
 }
 
+/** One earlier message of the conversation, sent so a follow-up is understood */
+export interface AskMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
 
 /** A step the server reports while it works on a question */
 export type AskProgress =
@@ -174,6 +181,7 @@ export async function askWithSources(
   verseKey?: string,
   signal?: AbortSignal,
   onProgress?: (progress: AskProgress) => void,
+  history?: AskMessage[],
 ): Promise<AskResult> {
   await requireAiConsent(lang);
 
@@ -185,6 +193,7 @@ export async function askWithSources(
     // 2: this version can name every tafsir the server may quote
     body: JSON.stringify({
       question, lang, verseKey, sourcesVersion: 2, progress: onProgress ? true : undefined,
+      history: history?.length ? history : undefined,
     }),
     signal,
   });

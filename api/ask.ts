@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { answerQuestion } from './_lib/answer.js';
-import { guard, text } from './_lib/guard.js';
+import { chatHistory, guard, text } from './_lib/guard.js';
 import { loadLibrary } from './_lib/library.js';
 import { ANSWER_MODEL, modelCall, overDailyLimit } from './_lib/model.js';
 
@@ -40,6 +40,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       verseKey: /^\d{1,3}:\d{1,3}$/.test(verseKey) ? verseKey : undefined,
       // Older app versions would label the long tafsirs as Sahih Muslim
       tafsir: body.sourcesVersion === 2,
+      history: chatHistory(body.history),
       onProgress: follow ? (progress) => send({ type: 'progress', ...progress }) : undefined,
     });
     if (follow) {
