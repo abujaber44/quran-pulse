@@ -9,6 +9,7 @@ import {
   FlatList,
 } from 'react-native';
 import { ActivityIndicator } from 'react-native';
+import { FlashList, useRecyclingState, type FlashListRef } from '@shopify/flash-list';
 import { fetchAyahs, fetchTranslations, fetchTafseer, fetchWordByWord, fetchSurahInfo, type WordByWord, type SurahInfo } from '../services/quranApi';
 import { recordAyahRead, saveLastRead } from '../services/readingProgressService';
 import ShareAyahCard from '../components/ShareAyahCard';
@@ -40,13 +41,6 @@ const reciters = [
   { id: 'ar.ahmedajamy', name: 'Ahmed ibn Ali al-Ajamy' },
 ];
 
-// Rows vary in height, so the list measures each one as it renders and uses an
-// estimate for the rest. That lets scrollToIndex land on the right ayah at once
-// instead of failing, waiting and creeping there.
-const ESTIMATED_ROW_CHROME = 105;
-const ARABIC_MARKS = /[\u064B-\u065F\u0670\u06D6-\u06ED]/g;
-const INITIAL_AYAH_SCROLL_RETRY_MS = 180;
-const INITIAL_AYAH_SCROLL_MAX_ATTEMPTS = 6;
 // Delay before centering an ayah the user just expanded content on, so the
 // new content (translation/tafseer/words) has laid out first.
 const AYAH_FOCUS_DELAY_MS = 300;
@@ -104,11 +98,15 @@ const AyahItem = memo(({
   onContentExpanded,
 }: AyahItemProps) => {
   const { t } = useLanguage();
-  const [showWords, setShowWords] = useState(false);
-  const [words, setWords] = useState<WordByWord[]>([]);
-  const [loadingWords, setLoadingWords] = useState(false);
-  const [showTajweed, setShowTajweed] = useState(false);
+  // The list reuses this component for other ayahs as you scroll, so what it
+  // remembers is reset whenever it is handed a different ayah
+  const [showWords, setShowWords] = useRecyclingState(false, [surahId, ayah.verse_number]);
+  const [words, setWords] = useRecyclingState<WordByWord[]>([], [surahId, ayah.verse_number]);
+  const [loadingWords, setLoadingWords] = useRecyclingState(false, [surahId, ayah.verse_number]);
+  const [showTajweed, setShowTajweed] = useRecyclingState(false, [surahId, ayah.verse_number]);
   const panelTicket = useRef(0);
+  const shownAyah = useRef(ayah.verse_number);
+  shownAyah.current = ayah.verse_number;
 
   useEffect(() => {
     if (!isExpanded) {
@@ -129,8 +127,11 @@ const AyahItem = memo(({
     }
     setLoadingWords(true);
     const ticket = ++panelTicket.current;
+    const requested = ayah.verse_number;
     try {
-      const data = await fetchWordByWord(surahId, ayah.verse_number);
+      const data = await fetchWordByWord(surahId, requested);
+      // The row may have been handed to another ayah while the words loaded
+      if (shownAyah.current !== requested) return;
       setWords(data);
       if (ticket !== panelTicket.current) return; // another panel was opened while loading
       setShowWords(true);
@@ -416,11 +417,8 @@ export default function SurahScreen({ route }: any) {
     focusAyahRef.current(ayahNum);
   }, [expandedAyahNum, surah.id, surah.name_simple, surah.verses_count]);
 
-  const flatListRef = useRef<FlatList<any>>(null);
-  const rowHeightsRef = useRef<Record<number, number>>({});
-  const headerHeightRef = useRef(0);
+  const flatListRef = useRef<FlashListRef<any>>(null);
   const userScrolledRef = useRef(false);
-  const offsetsRef = useRef<{ key: string; offsets: number[] } | null>(null);
   const initialAyahScrollInProgressRef = useRef(false);
 
 
@@ -525,6 +523,14 @@ export default function SurahScreen({ route }: any) {
     setCurrentTafseer('');
   }, [settings.tafsirSlug]);
 
+  // The list works out where unmeasured rows are by itself, so a jump lands on the
+  // right ayah without waiting or creeping there
+  const jumpToIndex = useCallback((index: number, animated: boolean) => {
+    flatListRef.current?.scrollToIndex({ index, animated, viewPosition: 0.45 }).catch(() => {
+      // The list changed underneath the jump
+    });
+  }, []);
+
   const scrollToAyah = useCallback((ayahNum: number, animated: boolean) => {
     if (!flatListRef.current || ayahs.length === 0) return;
 
@@ -534,12 +540,8 @@ export default function SurahScreen({ route }: any) {
     const index = ayahs.findIndex((item) => Number(item.verse_number) === targetAyahNum);
     if (index < 0 || index >= ayahs.length) return;
 
-    try {
-      flatListRef.current.scrollToIndex({ index, animated, viewPosition: 0.45 });
-    } catch {
-      // Ignore stale list index during rapid list/layout updates.
-    }
-  }, [ayahs]);
+    jumpToIndex(index, animated);
+  }, [ayahs, jumpToIndex]);
 
   // Center an ayah the user just expanded content on. Only ever runs in
   // direct response to a tap on that ayah's controls — never from scroll
@@ -552,7 +554,7 @@ export default function SurahScreen({ route }: any) {
   }, [scrollToAyah]);
   focusAyahRef.current = focusAyah;
 
-  const scrollToAyahWithRetry = useCallback((ayahNum: number, attempt = 0) => {
+  const scrollToAyahWithRetry = useCallback((ayahNum: number) => {
     if (!flatListRef.current || ayahs.length === 0) {
       initialAyahScrollInProgressRef.current = false;
       return;
@@ -570,37 +572,19 @@ export default function SurahScreen({ route }: any) {
       return;
     }
 
-    try {
-      // No animation: gliding past dozens of unmeasured rows is what felt laggy
-      flatListRef.current.scrollToIndex({ index, animated: false, viewPosition: 0.45 });
-      // Rows near the target have now been measured, so settle on the exact spot
-      setTimeout(() => {
-        if (userScrolledRef.current) { initialAyahScrollInProgressRef.current = false; return; }
-        try {
-          flatListRef.current?.scrollToIndex({ index, animated: false, viewPosition: 0.45 });
-        } catch {
-          // List changed underneath us
-        }
-        initialAyahScrollInProgressRef.current = false;
-      }, 350);
-      setTimeout(() => {
-        if (userScrolledRef.current) return;
-        try {
-          flatListRef.current?.scrollToIndex({ index, animated: false, viewPosition: 0.45 });
-        } catch {
-          // List changed underneath us
-        }
-      }, 900);
-    } catch {
-      if (attempt >= INITIAL_AYAH_SCROLL_MAX_ATTEMPTS) {
-        initialAyahScrollInProgressRef.current = false;
-        return;
-      }
-      setTimeout(() => {
-        scrollToAyahWithRetry(targetAyahNum, attempt + 1);
-      }, INITIAL_AYAH_SCROLL_RETRY_MS);
-    }
-  }, [ayahs]);
+    // No animation: gliding past dozens of unmeasured rows is what felt laggy
+    jumpToIndex(index, false);
+    // Rows near the target have now been measured, so settle on the exact spot
+    setTimeout(() => {
+      if (userScrolledRef.current) { initialAyahScrollInProgressRef.current = false; return; }
+      jumpToIndex(index, false);
+      initialAyahScrollInProgressRef.current = false;
+    }, 350);
+    setTimeout(() => {
+      if (userScrolledRef.current) return;
+      jumpToIndex(index, false);
+    }, 900);
+  }, [ayahs, jumpToIndex]);
 
   // Auto-scroll current ayah into view.
   useEffect(() => {
@@ -794,37 +778,6 @@ export default function SurahScreen({ route }: any) {
   const isDark = settings.isDarkMode;
   const ayahArabicFontSize = Math.max(24, settings.arabicFontSize);
 
-  const getItemLayout = useCallback((_data: unknown, index: number) => {
-    const lineHeight = Math.max(ayahArabicFontSize + 14, Math.round(ayahArabicFontSize * 1.75));
-    const charsPerLine = Math.max(8, Math.floor(320 / (ayahArabicFontSize * 0.45)));
-    const estimate = (i: number) => {
-      const letters = String(ayahs[i]?.text_uthmani ?? '').replace(ARABIC_MARKS, '').length;
-      return ESTIMATED_ROW_CHROME + Math.max(1, Math.ceil(letters / charsPerLine)) * lineHeight;
-    };
-    const heights = rowHeightsRef.current;
-    const length = heights[index] ?? estimate(index);
-    const key = `${ayahs.length}:${ayahArabicFontSize}`;
-    let cache = offsetsRef.current;
-    if (!cache || cache.key !== key) {
-      cache = { key, offsets: [] };
-      offsetsRef.current = cache;
-    }
-    // Offsets are rebuilt from the first changed row, so only recompute what moved
-    if (cache.offsets.length === 0) cache.offsets[0] = headerHeightRef.current;
-    for (let i = cache.offsets.length; i <= index; i++) {
-      cache.offsets[i] = cache.offsets[i - 1] + (heights[i - 1] ?? estimate(i - 1));
-    }
-    return { length, offset: cache.offsets[index], index };
-  }, [ayahs, ayahArabicFontSize]);
-
-  const onRowLayout = useCallback((index: number, height: number) => {
-    const known = rowHeightsRef.current[index];
-    if (known !== undefined && Math.abs(known - height) < 1) return;
-    rowHeightsRef.current[index] = height;
-    // Anything below this row has moved
-    const cache = offsetsRef.current;
-    if (cache) cache.offsets.length = Math.min(cache.offsets.length, index + 1);
-  }, []);
   const arabicFontFamily = resolveArabicFontFamily(settings.arabicFontFamily);
   const currentAyahNumForThisSurah = currentAyah?.surah === surah.id ? currentAyah?.ayah : null;
 
@@ -851,8 +804,14 @@ export default function SurahScreen({ route }: any) {
     const isActiveAyah = currentAyahNumForThisSurah === item.verse_number;
     const isAnyAyahPlaying = currentAyahNumForThisSurah !== null;
 
+    const hasTranslationOpen = expandedTranslation === item.verse_number;
+    const hasTafseerOpen = expandedTafseer === item.verse_number;
+
+    // Each row is told only what concerns it, so opening a panel on one ayah
+    // does not redraw all the others. The gap below sits outside the card because
+    // the list measures a row without its margin.
     return (
-      <View onLayout={(e) => onRowLayout(Number(item.verse_number) - 1, e.nativeEvent.layout.height)}>
+      <View style={styles.ayahRow}>
       <AyahItem
         ayah={item}
         isDark={isDark}
@@ -861,10 +820,10 @@ export default function SurahScreen({ route }: any) {
         isActiveAyah={isActiveAyah}
         isAnyAyahPlaying={isAnyAyahPlaying}
         isBookmarked={isBookmarked}
-        expandedTranslation={expandedTranslation}
-        expandedTafseer={expandedTafseer}
-        loadingTafseer={loadingTafseer}
-        currentTafseer={currentTafseer}
+        expandedTranslation={hasTranslationOpen ? item.verse_number : null}
+        expandedTafseer={hasTafseerOpen ? item.verse_number : null}
+        loadingTafseer={hasTafseerOpen && loadingTafseer}
+        currentTafseer={hasTafseerOpen ? currentTafseer : ''}
         onPlayAyah={handlePlayAyah}
         onToggleBookmark={toggleBookmark}
         onToggleTranslation={toggleTranslation}
@@ -881,7 +840,6 @@ export default function SurahScreen({ route }: any) {
       </View>
     );
   }, [
-    onRowLayout,
     closePanels,
     focusAyah,
     bookmarkedAyahs,
@@ -987,24 +945,16 @@ export default function SurahScreen({ route }: any) {
           </TouchableOpacity>
         </View>
 
-        <FlatList
+        <FlashList
           ref={flatListRef}
           data={ayahs}
           keyExtractor={(item) => String(item.verse_number)}
           renderItem={renderAyahItem}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 16 }]}
+          contentContainerStyle={{ ...styles.scrollContent, paddingBottom: insets.bottom + 16 }}
           extraData={listExtraData}
-          getItemLayout={getItemLayout}
+          drawDistance={900}
           onScrollBeginDrag={() => { userScrolledRef.current = true; }}
-          removeClippedSubviews
-          initialNumToRender={8}
-          maxToRenderPerBatch={8}
-          windowSize={11}
-          ListHeaderComponent={
-            <View onLayout={(e) => { headerHeightRef.current = e.nativeEvent.layout.height; offsetsRef.current = null; }}>
-              {surahBanner}
-            </View>
-          }
+          ListHeaderComponent={surahBanner}
           ListFooterComponent={<View style={styles.listFooter} />}
         />
 
@@ -1158,12 +1108,12 @@ const styles = StyleSheet.create({
   darkMutedText: { color: '#a8b3bd' },
   scrollContent: { paddingHorizontal: 16, paddingTop: 2, paddingBottom: 8 },
   listFooter: { height: 10 },
+  ayahRow: { paddingBottom: 10 },
   ayahCard: {
     backgroundColor: UI_COLORS.card,
     paddingHorizontal: 14,
     paddingTop: 12,
     paddingBottom: 8,
-    marginBottom: 10,
     borderRadius: UI_RADII.lg,
     borderWidth: 1,
     borderColor: UI_COLORS.cardBorder,
