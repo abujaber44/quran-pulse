@@ -3,11 +3,11 @@
   "functions": {
     "api/ask.ts": {
       "includeFiles": "api/_data/**",
-      "maxDuration": 60
+      "maxDuration": 120
     },
     "api/ask-ayah.ts": {
       "includeFiles": "api/_data/**",
-      "maxDuration": 60
+      "maxDuration": 120
     },
     "api/ai-insight.ts": {
       "includeFiles": "api/_data/**",

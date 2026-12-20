@@ -5,6 +5,7 @@ import {
   type Citation, type Library, type Passage,
 } from './library.js';
 import { norm } from './arabic.js';
+import { gatherParts, planParts, STORY, OUTLINE } from './story.js';
 import type { ChatMessage } from './guard.js';
 
 export type ModelCall = (params: {
@@ -77,6 +78,7 @@ const ANSWER_SCHEMA_WITH_FOLLOW_UPS = object({ ...ANSWER_FIELDS, follow_ups: { t
 /** What a request is doing now, for an app that asked to follow along. */
 export type AnswerProgress =
   | { step: 'understanding' }
+  | { step: 'outline'; parts: string[] }
   | { step: 'found'; quran: number; bukhari: number; muslim: number; tafsir: number }
   | { step: 'writing' };
 
@@ -99,6 +101,10 @@ export interface AskResult {
   /** Questions the reader may ask next. Only a plain answer carries them. */
   followUps?: string[];
 }
+
+/** Bump when the search or the checks change, so saved answers from before are not served. */
+const PIPELINE_REVISION = 2;
+export const PIPELINE_FINGERPRINT = [PIPELINE_REVISION, REWRITE, ANSWER, OUTLINE, STORY].join('\n');
 
 const MAX_CHARS = 2500;
 
@@ -268,6 +274,25 @@ export async function answerQuestion(
     retrieve(library, terms, { sources: [...SEARCHED, TAFSIR], ...(broad ? { perList: 30, perSource: 40 } : {}) }),
     broad,
   );
+  // A story is planned in parts and each part is searched on its own
+  const planned = broad ? await planParts(call, about) : [];
+  if (planned === null) return declined;
+  // The plan comes from the model's memory: a part the books give no verse for is dropped, never shown
+  const gathered = planned.length
+    ? gatherParts(library, planned, { tafsir: !!tafsir, dir: tafsirDir }).filter((g) => g.passages.some((p) => p.source === 'quran'))
+    : [];
+  if (gathered.length >= 3) {
+    onProgress?.({ step: 'outline', parts: gathered.map((g) => g.title) });
+    return answerFrom([...focus, ...gathered.flatMap((g) => g.passages)], call, {
+      system: `${ANSWER}\n${STORY}`,
+      question: about,
+      lang,
+      onProgress,
+      followUps: true,
+      parts: gathered.map((g) => ({ title: g.title, ids: g.passages.map((p) => p.id) })),
+    });
+  }
+
   const expanded = expandWithTafsir(library, searched, terms, { long: !!tafsir, dir: tafsirDir, verses: broad ? 6 : 4 });
   return answerFrom([...focus, ...searched, ...expanded], call, { system: ANSWER, question: about, lang, onProgress, followUps: true });
 }
@@ -280,9 +305,11 @@ export async function answerQuestion(
 export async function answerFrom(
   found: Passage[],
   call: ModelCall,
-  { system, question, lang, keepUncited = false, onProgress, followUps = false }:
+  { system, question, lang, keepUncited = false, onProgress, followUps = false, parts }:
     {
       system: string; question: string; lang: 'en' | 'ar'; keepUncited?: boolean;
+      /** A story told in parts: the passages are shown to the model grouped under these headings */
+      parts?: { title: string; ids: string[] }[];
       onProgress?: (progress: AnswerProgress) => void;
       /** Ask for questions to suggest next. The system prompt must ask for them too. */
       followUps?: boolean;
@@ -303,9 +330,23 @@ export async function answerFrom(
     tafsir: from((s) => s !== 'quran' && s !== 'Bukhari.Sahih' && s !== 'Muslim.Sahih'),
   });
 
-  const listing = [...passages]
-    .map(([key, p]) => `[${key}] ${NAMES[p.source]?.en ?? p.source}${p.sura ? ` ${p.sura}:${p.aya}` : ''} (${kindOf(p.source)})${p.extra === 'nearby' ? ' (nearby)' : ''}\n${p.text.slice(0, MAX_CHARS)}`)
-    .join('\n\n');
+  const block = ([key, p]: [string, Passage]) =>
+    `[${key}] ${NAMES[p.source]?.en ?? p.source}${p.sura ? ` ${p.sura}:${p.aya}` : ''} (${kindOf(p.source)})${p.extra === 'nearby' ? ' (nearby)' : ''}\n${p.text.slice(0, MAX_CHARS)}`;
+  const keyOf = new Map([...passages].map(([key, p]) => [p.id, key]));
+  const placed = new Set<string>();
+  const grouped = (parts ?? []).map((part, i) => {
+    const rows = part.ids
+      .map((id) => keyOf.get(id))
+      .filter((key): key is string => !!key && !placed.has(key))
+      .map((key): [string, Passage] => {
+        placed.add(key);
+        return [key, passages.get(key)!];
+      });
+    return `=== Part ${i + 1}: ${part.title} ===\n${rows.map(block).join('\n\n')}`;
+  });
+  const rest = [...passages].filter(([key]) => !placed.has(key));
+  if (parts?.length && rest.length) grouped.push(`=== Other passages ===\n${rest.map(block).join('\n\n')}`);
+  const listing = parts?.length ? grouped.join('\n\n') : [...passages].map(block).join('\n\n');
   const language = lang === 'ar' ? 'Arabic' : 'English';
   onProgress?.({ step: 'writing' });
   const raw = await call({

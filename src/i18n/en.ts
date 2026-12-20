@@ -238,6 +238,7 @@ export default {
   askButton: 'Ask',
   askSearching: 'Searching the sources and writing an answer. This can take up to a minute.',
   askStepUnderstanding: 'Understanding your question',
+  askStepOutline: 'Planned the story in {n} parts',
   askStepPicked: 'Searched the Quran, Sahih al-Bukhari and Sahih Muslim, and picked the {n} closest passages',
   askStepPickedTafsir: 'Searched the Quran, Sahih al-Bukhari, Sahih Muslim and tafsir, and picked the {n} closest passages',
   askStepFoundNothing: 'Searched the Quran, Sahih al-Bukhari and Sahih Muslim, and found nothing close',

@@ -167,6 +167,7 @@ export interface AskMessage {
 /** A step the server reports while it works on a question */
 export type AskProgress =
   | { step: 'understanding' }
+  | { step: 'outline'; parts: string[] }
   | { step: 'found'; quran: number; bukhari: number; muslim: number; tafsir: number }
   | { step: 'writing' };
 

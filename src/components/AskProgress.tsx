@@ -6,16 +6,18 @@ import { useLanguage } from '../i18n';
 import type { AskProgress } from '../services/aiService';
 
 export type AskProgressState = {
+  /** The parts a story was planned in */
+  parts: string[] | null;
   found: Extract<AskProgress, { step: 'found' }> | null;
   writing: boolean;
 };
 
-export const NO_PROGRESS: AskProgressState = { found: null, writing: false };
+export const NO_PROGRESS: AskProgressState = { parts: null, found: null, writing: false };
 
 /** What a question is doing right now, as the server reports it. */
 export default function AskProgressSteps({ progress, bare = false }: { progress: AskProgressState; bare?: boolean }) {
   const { t } = useLanguage();
-  const { found, writing } = progress;
+  const { found, writing, parts } = progress;
 
   // Each book is capped, so a per-book count would nearly always read the same
   const total = found ? found.quran + found.bukhari + found.muslim + found.tafsir : 0;
@@ -25,7 +27,10 @@ export default function AskProgressSteps({ progress, bare = false }: { progress:
       : t.askStepFoundNothing
     : '';
 
-  const rows: { text: string; done: boolean }[] = [{ text: t.askStepUnderstanding, done: !!found }];
+  const rows: { text: string; done: boolean; detail?: string }[] = [
+    { text: t.askStepUnderstanding, done: !!(found || parts) },
+  ];
+  if (parts) rows.push({ text: t.askStepOutline.replace('{n}', String(parts.length)), done: !!found, detail: parts.join(' · ') });
   if (found) rows.push({ text: foundText, done: true });
   if (writing) rows.push({ text: t.askStepWriting, done: false });
 
@@ -40,7 +45,10 @@ export default function AskProgressSteps({ progress, bare = false }: { progress:
               <ActivityIndicator size="small" color={UI_COLORS.tabActive} />
             )}
           </View>
-          <Text style={[styles.text, row.done && styles.textDone]}>{row.text}</Text>
+          <View style={styles.textBox}>
+            <Text style={[styles.text, row.done && styles.textDone]}>{row.text}</Text>
+            {!!row.detail && <Text style={styles.detail}>{row.detail}</Text>}
+          </View>
         </View>
       ))}
       <Text style={styles.hint}>{t.askSearching}</Text>
@@ -62,7 +70,9 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   mark: { width: 22, alignItems: 'center' },
-  text: { flex: 1, color: UI_COLORS.text, fontSize: 15 },
+  textBox: { flex: 1, gap: 2 },
+  text: { color: UI_COLORS.text, fontSize: 15 },
+  detail: { color: UI_COLORS.textMuted, fontSize: 12, lineHeight: 17 },
   textDone: { color: UI_COLORS.textSoft },
   hint: { color: UI_COLORS.textMuted, fontSize: 12, marginTop: 2 },
 });

@@ -131,7 +131,8 @@ export default function AskChat({ verseKey: openedWith, nonce, surahs, onOpenVer
           wanted, lang, verseKey, controller.signal,
           (step) => {
             if (controller.signal.aborted) return;
-            if (step.step === 'found') setProgress((p) => ({ ...p, found: step }));
+            if (step.step === 'outline') setProgress((p) => ({ ...p, parts: step.parts }));
+            else if (step.step === 'found') setProgress((p) => ({ ...p, found: step }));
             else if (step.step === 'writing') setProgress((p) => ({ ...p, writing: true }));
           },
           historyFor(turns),

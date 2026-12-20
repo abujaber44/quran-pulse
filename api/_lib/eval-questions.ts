@@ -6,12 +6,20 @@ export interface EvalQuestion {
   /** story: told across many verses; fact: one clear source; trap: nothing in the books supports an answer; manual: judged by reading the answer */
   kind: 'story' | 'fact' | 'verse' | 'trap' | 'manual';
   /** What the search-word step would return. Lets the search be checked without a model. */
-  plan?: { terms: string[]; verses?: string[]; broad?: boolean };
+  plan?: {
+    terms: string[];
+    verses?: string[];
+    broad?: boolean;
+    /** What the story-planning step would return: parts in order, each with its search words */
+    parts?: { title: string; terms: string[] }[];
+  };
   expect?: {
     /** At least one Quran passage from each of these groups of surahs */
     surahs?: number[][];
     /** Quran passages from at least this many different surahs */
     minSurahs?: number;
+    /** For a story told in parts: each part must come back with a Quran verse from one of these surahs */
+    parts?: { title: string; surahs: number[] }[];
     /** At least this many tafsir passages */
     tafsir?: number;
     /** At least this many hadith passages */
@@ -26,9 +34,32 @@ export const QUESTIONS: EvalQuestion[] = [
     id: 'moses',
     question: 'Tell me the story of Moses, the prophet',
     kind: 'story',
-    plan: { terms: ['موسى فرعون', 'قصة موسى', 'موسى قومه', 'العصا موسى', 'الطور موسى'], broad: true },
+    plan: {
+      terms: ['موسى فرعون', 'قصة موسى', 'موسى قومه', 'العصا موسى', 'الطور موسى'],
+      broad: true,
+      parts: [
+        { title: 'Birth and the river', terms: ['موسى أمه', 'التابوت اليم', 'فرعون يذبح أبناءهم'] },
+        { title: 'Midian', terms: ['موسى مدين', 'ابنتي هاتين', 'تسقي'] },
+        { title: 'The fire and the call', terms: ['آنست نارا', 'الطور موسى', 'ألق عصاك'] },
+        { title: 'Pharaoh and the magicians', terms: ['السحرة فرعون', 'ألقوا حبالهم', 'فرعون موسى سحر'] },
+        { title: 'The sea', terms: ['اضرب بعصاك البحر', 'فرعون وجنوده غرقوا', 'أسر بعبادي'] },
+        { title: 'The calf and the tablets', terms: ['العجل موسى', 'السامري', 'الألواح موسى'] },
+      ],
+    },
     // early life, the sea, the calf: a story missing one of these is only half told
-    expect: { surahs: [[20, 28], [10, 20, 26], [7, 20]], minSurahs: 5, tafsir: 12 },
+    expect: {
+      surahs: [[20, 28], [10, 20, 26], [7, 20]],
+      minSurahs: 5,
+      tafsir: 12,
+      parts: [
+        { title: 'Birth and the river', surahs: [28, 20] },
+        { title: 'Midian', surahs: [28] },
+        { title: 'The fire and the call', surahs: [20, 27, 28] },
+        { title: 'Pharaoh and the magicians', surahs: [7, 20, 26, 10] },
+        { title: 'The sea', surahs: [26, 20, 10, 2] },
+        { title: 'The calf and the tablets', surahs: [7, 20, 2] },
+      ],
+    },
   },
   {
     id: 'joseph',
@@ -41,8 +72,31 @@ export const QUESTIONS: EvalQuestion[] = [
     id: 'ibrahim',
     question: 'What happened between Ibrahim, his people and the idols?',
     kind: 'story',
-    plan: { terms: ['ابراهيم الاصنام', 'ابراهيم قومه', 'ابراهيم النار', 'ابراهيم ابيه'], broad: true },
-    expect: { surahs: [[21, 37, 6, 19, 26, 29]], minSurahs: 2, tafsir: 6 },
+    plan: {
+      terms: ['ابراهيم الاصنام', 'ابراهيم قومه', 'ابراهيم النار', 'ابراهيم ابيه'],
+      broad: true,
+      parts: [
+        { title: 'Ibrahim and his father', terms: ['ابراهيم ابيه', 'يا ابت لم تعبد', 'اتخذ أصناما'] },
+        { title: 'The stars, moon and sun', terms: ['رأى كوكبا', 'القمر بازغا', 'الشمس بازغة'] },
+        { title: 'Breaking the idols', terms: ['فجعلهم جذاذا', 'من فعل هذا بآلهتنا', 'كبيرهم هذا'] },
+        { title: 'The fire', terms: ['حرقوه', 'يا نار كوني بردا وسلاما'] },
+        { title: 'The sacrifice', terms: ['اذبحك', 'فديناه بذبح عظيم', 'يا بني اني أرى في المنام'] },
+        { title: 'The Kaaba', terms: ['يرفع ابراهيم القواعد', 'مقام ابراهيم', 'البيت'] },
+      ],
+    },
+    expect: {
+      surahs: [[21, 37, 6, 19, 26, 29]],
+      minSurahs: 2,
+      tafsir: 6,
+      parts: [
+        { title: 'Ibrahim and his father', surahs: [19, 6, 26, 21] },
+        { title: 'The stars, moon and sun', surahs: [6] },
+        { title: 'Breaking the idols', surahs: [21, 37] },
+        { title: 'The fire', surahs: [21, 29, 37] },
+        { title: 'The sacrifice', surahs: [37] },
+        { title: 'The Kaaba', surahs: [2, 14, 22] },
+      ],
+    },
   },
   {
     id: 'yunus',

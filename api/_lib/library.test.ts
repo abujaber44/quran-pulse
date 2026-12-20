@@ -213,3 +213,59 @@ describe('tafsir for every question', () => {
     expect(listing).not.toContain('Ibn Kathir');
   });
 });
+
+describe('a story told in parts', () => {
+  const lib = buildLibrary([
+    passage('quran:2:1', 'quran', 'نص تجريبي عن الصبر', 2, 1),
+    passage('quran:2:2', 'quran', 'نص تجريبي عن الشكر', 2, 2),
+    passage('quran:3:1', 'quran', 'نص تجريبي عن الصدق', 3, 1),
+    passage('b:1', 'Bukhari.Sahih', 'حديث تجريبي عن الصبر'),
+  ]);
+  const parts = (n: number) =>
+    [['الاول', 'الصبر'], ['الثاني', 'الشكر'], ['الثالث', 'الصدق'], ['الرابع', 'الصبر']].slice(0, n)
+      .map(([title, term]) => ({ title, terms: [term] }));
+
+  async function run(sections: { title: string; terms: string[] }[], seen: { systems: string[]; listing: string }) {
+    const call: ModelCall = async ({ system, content }) => {
+      seen.systems.push(system);
+      if (system.startsWith('You plan how')) return JSON.stringify({ sections });
+      if (content.includes('<passages>')) {
+        seen.listing = content;
+        return JSON.stringify({ found: false, answer: '', citations: [] });
+      }
+      return JSON.stringify({ terms: ['الصبر'], verses: [], broad: true });
+    };
+    await answerQuestion(lib, call, { question: 'tell me the story', lang: 'en', tafsir: false });
+  }
+
+  it('plans the parts, searches each, and shows the passages under their part', async () => {
+    const seen = { systems: [] as string[], listing: '' };
+    await run(parts(3), seen);
+    expect(seen.systems).toHaveLength(3); // search words, the plan, the answer
+    expect(seen.systems[2]).toContain('grouped into numbered parts');
+    expect(seen.listing).toMatch(/=== Part 1: الاول ===\n\[P\d+\] Quran 2:1/);
+    expect(seen.listing).toMatch(/=== Part 2: الثاني ===\n\[P\d+\] Quran 2:2/);
+    expect(seen.listing).toMatch(/=== Part 3: الثالث ===\n\[P\d+\] Quran 3:1/);
+  });
+
+  it('drops a part the books give no verse for, and does not repeat a passage in two parts', async () => {
+    const seen = { systems: [] as string[], listing: '' };
+    await run([...parts(3), { title: 'من الذاكرة', terms: ['كلمةغيرموجودة'] }], seen);
+    expect(seen.listing).not.toContain('من الذاكرة');
+    expect(seen.listing).toContain('=== Part 3: الثالث ===');
+    expect(seen.listing.match(/Quran 2:1 \(Quran\)/g)).toHaveLength(1);
+  });
+
+  it('uses the ordinary search when too few parts have anything behind them', async () => {
+    const seen = { systems: [] as string[], listing: '' };
+    await run([parts(1)[0], { title: 'ا', terms: ['غيرموجودة'] }, { title: 'ب', terms: ['غيرموجودة'] }], seen);
+    expect(seen.listing).not.toContain('=== Part');
+  });
+
+  it('uses the ordinary search when the plan has fewer than three parts', async () => {
+    const seen = { systems: [] as string[], listing: '' };
+    await run(parts(2), seen);
+    expect(seen.listing).not.toContain('=== Part');
+    expect(seen.systems[2]).not.toContain('grouped into numbered parts');
+  });
+});
