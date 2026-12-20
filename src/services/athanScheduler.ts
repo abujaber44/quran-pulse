@@ -10,7 +10,9 @@ import {
   ATHAN_IOS_SOUND,
   ATHAN_NOTIFICATION_ID_PREFIX,
   ATHAN_NOTIFICATION_TITLE_PREFIX,
+  ATHAN_EARLY_REMINDER_ID,
   ATHAN_REFRESH_REMINDER_ID,
+  EARLY_REMINDER_DAYS,
   ATHAN_REMINDER_CHANNEL_ID,
   ATHAN_SCHEDULE_WINDOW_DAYS,
   STALE_ATHAN_CHANNEL_IDS,
@@ -22,6 +24,7 @@ import {
   shouldRingAthanAsAlarm,
 } from './athanAlarmService';
 import { scheduleLiveCountdowns } from './liveCountdownService';
+import { logRefresh } from './refreshLog';
 import { removeLegacyPrePrayerReminders } from './legacyReminders';
 import {
   PRAYER_NAMES,
@@ -103,22 +106,30 @@ export function scheduleAthan(prayers: AthanPrayer[], days: PrayerScheduleDay[])
 export function refreshAthanSchedule(): Promise<void> {
   return enqueue(async (isStale) => {
     const { status } = await Notifications.getPermissionsAsync();
-    if (status !== 'granted') return;
+    if (status !== 'granted') return void (await logRefresh('Refresh skipped: notifications are not allowed'));
 
     const city = await AsyncStorage.getItem(CITY_STORAGE_KEY);
-    if (!city) return;
+    if (!city) return void (await logRefresh('Refresh skipped: no city saved'));
     const savedPrefs = await AsyncStorage.getItem(PRAYER_PREFS_KEY);
     const prefs: Record<string, boolean> = savedPrefs ? JSON.parse(savedPrefs) : {};
     const prayers = PRAYER_NAMES.map((name) => ({ name, enabled: prefs[name] ?? true }));
 
-    const { days } = await fetchPrayerScheduleWindow(
-      city,
-      await getCalculationMethod(),
-      new Date(),
-      ATHAN_SCHEDULE_WINDOW_DAYS,
-    );
+    let days: PrayerScheduleDay[];
+    try {
+      ({ days } = await fetchPrayerScheduleWindow(
+        city,
+        await getCalculationMethod(),
+        new Date(),
+        ATHAN_SCHEDULE_WINDOW_DAYS,
+      ));
+    } catch (error) {
+      await logRefresh(`Refresh failed: could not get prayer times (${error instanceof Error ? error.message : String(error)})`);
+      throw error;
+    }
     // Keep what is already scheduled rather than cancel it with nothing to add
-    if (days.length === 0 || isStale()) return;
+    if (days.length === 0) return void (await logRefresh('Refresh skipped: no prayer times came back (offline?), kept what was scheduled'));
+    if (isStale()) return;
+    await logRefresh(`Refresh started: ${days.length} days of prayer times`);
 
     await setupAthanNotificationChannels();
     await replaceAthanNotifications(prayers, days, isStale);
@@ -242,6 +253,23 @@ async function replaceAthanNotifications(
     // 9am on the last scheduled day, to ask for the app to be opened again
     const reminderDate = dateKeyToLocalDate(days[days.length - 1].dateKey, 9, 0);
     if (reminderDate <= now) reminderDate.setDate(reminderDate.getDate() + 1);
+
+    // iPhone only queues about a day of countdowns, so ask sooner: 9am three days from now.
+    // Every time the app opens this is replaced, so it only arrives if the app was left alone.
+    if (Platform.OS === 'ios') {
+      const earlyDate = new Date(now);
+      earlyDate.setDate(earlyDate.getDate() + EARLY_REMINDER_DAYS);
+      earlyDate.setHours(9, 0, 0, 0);
+      await Notifications.scheduleNotificationAsync({
+        identifier: ATHAN_EARLY_REMINDER_ID,
+        content: {
+          title: 'Keep your athan and countdowns going',
+          body: "Open Quran Pulse once to refresh this week's athan and prayer countdowns.",
+          data: { source: 'athan-refresh-reminder', targetScreen: 'PrayerTimes' },
+        },
+        trigger: dateTrigger(earlyDate, ATHAN_REMINDER_CHANNEL_ID),
+      });
+    }
 
     await Notifications.scheduleNotificationAsync({
       identifier: ATHAN_REFRESH_REMINDER_ID,

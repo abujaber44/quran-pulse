@@ -325,7 +325,7 @@ export default function SettingsScreen({ navigation }: any) {
           {/* Lock Screen countdown: iOS 26+ and Android 16+ only */}
           {countdownSupported && (
             <View style={[styles.block, alarmSupported && styles.divider]}>
-              {toggle(t.liveCountdown, t.liveCountdownDesc, liveCountdown, toggleLiveCountdown)}
+              {toggle(t.liveCountdown, Platform.OS === 'ios' ? t.liveCountdownDescIos : t.liveCountdownDesc, liveCountdown, toggleLiveCountdown)}
               {liveCountdown && !isLiveCountdownAllowed() && (
                 <Text style={styles.warning}>{Platform.OS === 'android' ? t.liveCountdownBlockedAndroid : t.liveCountdownBlocked}</Text>
               )}

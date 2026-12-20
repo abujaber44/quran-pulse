@@ -91,6 +91,14 @@ describe('athan scheduler', () => {
     expect(scheduled.has('friday-kahf')).toBe(true);
   });
 
+  it('asks the iPhone user to reopen the app after three days, without duplicates', async () => {
+    await chooseCity();
+    await Promise.all([refreshAthanSchedule(), refreshAthanSchedule()]);
+    await refreshAthanSchedule();
+    const reminders = [...scheduled.keys()].filter((id) => id.startsWith('athan-refresh-reminder'));
+    expect(reminders.sort()).toEqual(['athan-refresh-reminder', 'athan-refresh-reminder-early']);
+  });
+
   it('cancels athan for prayers switched off', async () => {
     await chooseCity();
     await refreshAthanSchedule();

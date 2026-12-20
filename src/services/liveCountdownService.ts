@@ -4,6 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
+import { logRefresh } from './refreshLog';
 
 export const LIVE_COUNTDOWN_KEY = 'prayer_live_countdown';
 export const LIVE_COUNTDOWN_MINUTES = 30;
@@ -59,7 +60,10 @@ export async function scheduleLiveCountdowns(prayers: { name: string; date: Date
   const enabled = await isLiveCountdownEnabled();
   // Only the waiting and finished ones; switching the setting off removes the rest
   await nativeModule.clear(false);
-  if (!enabled || !nativeModule.isAllowed()) return 0;
+  if (!enabled || !nativeModule.isAllowed()) {
+    await logRefresh(`Countdowns: not queued, ${enabled ? 'iOS has Live Activities off for this app' : 'turned off in Settings'}`);
+    return 0;
+  }
 
   const showing = new Set(nativeModule.prayerTimes().map(Math.round));
   const now = Date.now();
@@ -67,13 +71,22 @@ export async function scheduleLiveCountdowns(prayers: { name: string; date: Date
     .filter(({ date }) => date.getTime() > now && !showing.has(date.getTime()))
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 
+  let queued = 0;
+  let refusal = '';
   for (const { name, date } of upcoming) {
     try {
       await startLiveCountdown(name, new Date(date.getTime() - LIVE_COUNTDOWN_MINUTES * 60000), date);
+      queued += 1;
     } catch (error) {
       console.warn('No more prayer countdowns:', error);
+      refusal = `${name} ${date.toLocaleString()}: ${error instanceof Error ? error.message : String(error)}`.slice(0, 160);
       break;
     }
   }
-  return countLiveCountdowns();
+  const waiting = countLiveCountdowns();
+  await logRefresh(
+    `Countdowns: queued ${queued} of ${upcoming.length} coming prayers, ${waiting} waiting or showing` +
+      (refusal ? `. iOS refused: ${refusal}` : ''),
+  );
+  return waiting;
 }

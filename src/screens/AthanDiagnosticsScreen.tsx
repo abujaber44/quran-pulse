@@ -25,6 +25,7 @@ import {
 } from '../utils/athanNotifications';
 import { getAthanDebugTrace, type AthanDebugTrace } from '../services/prayerTimesService';
 import { athanContent } from '../services/athanScheduler';
+import { getRefreshLog, type RefreshLogLine } from '../services/refreshLog';
 import {
   countLiveCountdowns,
   isLiveCountdownSupported,
@@ -289,6 +290,7 @@ export default function AthanDiagnosticsScreen({ route }: any) {
   const [batteryOptimizationIgnored, setBatteryOptimizationIgnored] = useState<boolean | null>(null);
   const [lastRefreshAt, setLastRefreshAt] = useState<Date | null>(null);
   const [debugTrace, setDebugTrace] = useState<AthanDebugTrace | null>(null);
+  const [refreshLog, setRefreshLog] = useState<RefreshLogLine[]>([]);
   const [soundTestStatus, setSoundTestStatus] = useState<string | null>(null);
 
   const [countdownStatus, setCountdownStatus] = useState<string | null>(null);
@@ -396,6 +398,7 @@ export default function AthanDiagnosticsScreen({ route }: any) {
 
       const trace = await getAthanDebugTrace();
       setDebugTrace(trace);
+      setRefreshLog(await getRefreshLog());
 
       const permissions = await Notifications.getPermissionsAsync();
       setNotificationsEnabled(permissions.status === 'granted');
@@ -495,7 +498,7 @@ export default function AthanDiagnosticsScreen({ route }: any) {
             Last refresh: {lastRefreshAt ? lastRefreshAt.toLocaleTimeString() : 'Not yet'}
           </Text>
           <Text style={styles.statusHint}>
-            After restarting your phone, open Prayer Times once to refresh the next 7 days of athan scheduling.
+            After restarting your phone, open the app once (any screen) to refresh the next 7 days of athan scheduling.
           </Text>
           <TouchableOpacity style={styles.refreshButton} onPress={() => void refreshDiagnostics()}>
             <Text style={styles.refreshButtonText}>Refresh Diagnostics</Text>
@@ -521,6 +524,19 @@ export default function AthanDiagnosticsScreen({ route }: any) {
               {countdownStatus ? <Text style={styles.statusHint}>{countdownStatus}</Text> : null}
             </>
           ) : null}
+        </View>
+
+        <View style={styles.statusCard}>
+          <Text style={styles.statusTitle}>What each refresh did (newest first)</Text>
+          {refreshLog.length === 0 ? (
+            <Text style={styles.statusText}>Nothing yet. Open the app, then tap Refresh Diagnostics.</Text>
+          ) : (
+            refreshLog.map((line) => (
+              <Text key={`${line.at}-${line.text}`} style={styles.statusText}>
+                {new Date(line.at).toLocaleString()} · {line.text}
+              </Text>
+            ))
+          )}
         </View>
 
         {debugTrace ? (
