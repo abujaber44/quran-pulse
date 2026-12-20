@@ -173,7 +173,7 @@ const dateTrigger = (date: Date, channelId: string): Notifications.NotificationT
 export function athanContent(prayerName: string): Notifications.NotificationContentInput {
   return {
     title: `${ATHAN_NOTIFICATION_TITLE_PREFIX} ${prayerName}`,
-    body: `🕌 ${ATHAN_DUA}`,
+    body: ATHAN_DUA,
     priority: Notifications.AndroidNotificationPriority.HIGH,
     vibrate: [0, 250, 250, 250],
     data: { source: 'athan', prayerName },

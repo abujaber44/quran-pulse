@@ -46,7 +46,7 @@ export default function BookmarksScreen({ route }: any) {
   const [practiceModalVisible, setPracticeModalVisible] = useState(false);
   const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
   const { settings } = useSettings();
-  const { showAlert } = useThemedAlert();
+  const { showAlert, showToast } = useThemedAlert();
   const { t } = useLanguage();
   const surahName = useSurahName();
   const isDark = settings.isDarkMode;
@@ -101,10 +101,10 @@ export default function BookmarksScreen({ route }: any) {
   const handleRemove = async (surahId: number, ayahNum: number) => {
     await removeBookmark(surahId, ayahNum);
     loadData(); // Refresh list
-    showAlert({
-      title: t.removed,
+    showToast({
       message: t.ayahRemovedFromBookmarks,
       variant: 'info',
+      icon: 'bookmark-outline',
     });
   };
 

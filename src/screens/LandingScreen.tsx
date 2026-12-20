@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { getPageBookmark, getLastViewedPage } from './MushafReaderScreen';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, Pressable, TextInput, Alert, AppState, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, Pressable, TextInput, AppState, ActivityIndicator } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp as StackNavigationProp } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UI_COLORS, UI_RADII, UI_GRADIENTS } from '../theme/ui';
 import { Card, SectionHeader, Tile, TileGrid } from '../components/ui';
 import { useSettings } from '../context/SettingsContext';
+import { useThemedAlert } from '../context/ThemedAlertContext';
 import { resolveArabicFontFamily } from '../theme/fonts';
 import { getVerseOfDay, getVerseTranslation } from '../services/verseOfDay';
 import { fetchRandomDailyHadith, type DailyHadith } from '../services/hadithService';
@@ -65,6 +66,7 @@ type RootStackParamList = {
 export default function LandingScreen() {
   const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
   const { t, lang } = useLanguage();
+  const { showAlert } = useThemedAlert();
   const surahName = useSurahName();
   const [progress, setProgress] = useState<ReadingProgress | null>(null);
   const [streak, setStreak] = useState<ReadingStreak | null>(null);
@@ -133,15 +135,20 @@ export default function LandingScreen() {
   }, []);
 
   const handleEndKhatmah = useCallback(() => {
-    Alert.alert(t.endKhatmah, t.endKhatmahConfirm, [
-      { text: t.cancel, style: 'cancel' },
-      {
-        text: t.endKhatmah,
-        style: 'destructive',
-        onPress: () => endKhatmah().then(() => setKhatmah(null)),
-      },
-    ]);
-  }, [t]);
+    showAlert({
+      title: t.endKhatmah,
+      message: t.endKhatmahConfirm,
+      variant: 'danger',
+      buttons: [
+        { text: t.cancel, role: 'cancel' },
+        {
+          text: t.endKhatmah,
+          role: 'destructive',
+          onPress: () => endKhatmah().then(() => setKhatmah(null)),
+        },
+      ],
+    });
+  }, [t, showAlert]);
 
   const khatmahNextPage = khatmah && khatmah.readPages.length > 0
     ? Math.min(604, Math.max(...khatmah.readPages) + 1)

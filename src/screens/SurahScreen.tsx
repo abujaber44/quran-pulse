@@ -439,7 +439,7 @@ export default function SurahScreen({ route }: any) {
   } = useAudio();
 
   const { settings } = useSettings();
-  const { showAlert } = useThemedAlert();
+  const { showAlert, showToast } = useThemedAlert();
   const { t, lang } = useLanguage();
 
   const stopListeningRef = useRef(stopListening);
@@ -735,12 +735,13 @@ export default function SurahScreen({ route }: any) {
       tag,
     });
     setBookmarkedAyahs(prev => new Set(prev).add(key));
-    showAlert({
+    showToast({
       title: t.save,
       message: `${t.ayah} → ${tag === 'memorize' ? t.memorize : t.readRecite}`,
       variant: 'success',
+      icon: 'bookmark',
     });
-  }, [ayahs, showAlert, surah.id, surah.name_simple]);
+  }, [ayahs, showToast, surah.id, surah.name_simple]);
 
   // Toggle bookmark
   const toggleBookmark = useCallback(async (ayahNum: number) => {
@@ -754,10 +755,10 @@ export default function SurahScreen({ route }: any) {
         newSet.delete(key);
         return newSet;
       });
-      showAlert({
-        title: t.removed,
+      showToast({
         message: t.ayahRemovedFromBookmarks,
         variant: 'info',
+        icon: 'bookmark-outline',
       });
     } else {
       showAlert({

@@ -25,6 +25,7 @@ import {
 } from '../utils/athanNotifications';
 import { getAthanDebugTrace, type AthanDebugTrace } from '../services/prayerTimesService';
 import { athanContent } from '../services/athanScheduler';
+import { useThemedAlert } from '../context/ThemedAlertContext';
 import { getRefreshLog, type RefreshLogLine } from '../services/refreshLog';
 import {
   countLiveCountdowns,
@@ -290,6 +291,7 @@ export default function AthanDiagnosticsScreen({ route }: any) {
   const [batteryOptimizationIgnored, setBatteryOptimizationIgnored] = useState<boolean | null>(null);
   const [lastRefreshAt, setLastRefreshAt] = useState<Date | null>(null);
   const [debugTrace, setDebugTrace] = useState<AthanDebugTrace | null>(null);
+  const { showAlert, showToast } = useThemedAlert();
   const [refreshLog, setRefreshLog] = useState<RefreshLogLine[]>([]);
   const [soundTestStatus, setSoundTestStatus] = useState<string | null>(null);
 
@@ -512,6 +514,28 @@ export default function AthanDiagnosticsScreen({ route }: any) {
             <Text style={styles.refreshButtonText}>Test Athan Sound ({TEST_DELAY_SECONDS}s)</Text>
           </TouchableOpacity>
           {soundTestStatus ? <Text style={styles.statusHint}>{soundTestStatus}</Text> : null}
+          <TouchableOpacity
+            style={styles.refreshButton}
+            onPress={() => showToast({ message: 'Removed from bookmarks', variant: 'info', icon: 'bookmark-outline' })}
+          >
+            <Text style={styles.refreshButtonText}>Preview toast</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.refreshButton}
+            onPress={() =>
+              showAlert({
+                title: 'Remove download?',
+                message: '1. Al-Fatihah will be removed from this phone.',
+                variant: 'danger',
+                buttons: [
+                  { text: 'Cancel', role: 'cancel' },
+                  { text: 'Remove', role: 'destructive' },
+                ],
+              })
+            }
+          >
+            <Text style={styles.refreshButtonText}>Preview dialog</Text>
+          </TouchableOpacity>
           {isLiveCountdownSupported() ? (
             <>
               <TouchableOpacity style={styles.refreshButton} onPress={() => testCountdown(0)}>

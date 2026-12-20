@@ -25,7 +25,6 @@ import { NumberStar } from '../components/ui';
 import CompactPlayerCard from '../components/CompactPlayerCard';
 import { useLanguage } from '../i18n';
 import { Ionicons } from '@expo/vector-icons';
-import { Alert } from 'react-native';
 import {
   getDownloadedSurahIds,
   downloadSurahAudio,
@@ -276,17 +275,22 @@ export default function QuranPlayerScreen() {
     if (downloadingId !== null) return;
 
     if (downloadedIds.has(item.id)) {
-      Alert.alert(t.removeDownload, `${item.id}. ${lang === 'ar' ? item.name_arabic : item.name_simple}`, [
-        { text: t.cancel, style: 'cancel' },
-        {
-          text: t.remove,
-          style: 'destructive',
-          onPress: async () => {
-            await deleteSurahAudio(selectedReciter.id, item.id);
-            setDownloadedIds(await getDownloadedSurahIds(selectedReciter.id));
+      showAlert({
+        title: t.removeDownload,
+        message: `${item.id}. ${lang === 'ar' ? item.name_arabic : item.name_simple}`,
+        variant: 'danger',
+        buttons: [
+          { text: t.cancel, role: 'cancel' },
+          {
+            text: t.remove,
+            role: 'destructive',
+            onPress: async () => {
+              await deleteSurahAudio(selectedReciter.id, item.id);
+              setDownloadedIds(await getDownloadedSurahIds(selectedReciter.id));
+            },
           },
-        },
-      ]);
+        ],
+      });
       return;
     }
 

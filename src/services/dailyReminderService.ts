@@ -24,22 +24,22 @@ type Lang = 'en' | 'ar';
 // Rotating reminder content: a short ayah or hadith-inspired nudge per day
 const REMINDER_MESSAGES: Record<Lang, Array<{ title: string; body: string }>> = {
   en: [
-    { title: '📖 Quran Time', body: '"Indeed, in the remembrance of Allah do hearts find rest." (13:28)' },
-    { title: '📖 Quran Time', body: '"This is the Book about which there is no doubt, a guidance for the righteous." (2:2)' },
-    { title: '📖 Quran Time', body: '"So remember Me; I will remember you." (2:152)' },
-    { title: '📖 Quran Time', body: '"And We send down of the Quran that which is healing and mercy for the believers." (17:82)' },
-    { title: '📖 Quran Time', body: '"Indeed, this Quran guides to that which is most suitable." (17:9)' },
-    { title: '📖 Quran Time', body: 'The best of you are those who learn the Quran and teach it. Take a moment to read today.' },
-    { title: '📖 Quran Time', body: '"And recite the Quran with measured recitation." (73:4)' },
+    { title: 'Quran Time', body: '"Indeed, in the remembrance of Allah do hearts find rest." (13:28)' },
+    { title: 'Quran Time', body: '"This is the Book about which there is no doubt, a guidance for the righteous." (2:2)' },
+    { title: 'Quran Time', body: '"So remember Me; I will remember you." (2:152)' },
+    { title: 'Quran Time', body: '"And We send down of the Quran that which is healing and mercy for the believers." (17:82)' },
+    { title: 'Quran Time', body: '"Indeed, this Quran guides to that which is most suitable." (17:9)' },
+    { title: 'Quran Time', body: 'The best of you are those who learn the Quran and teach it. Take a moment to read today.' },
+    { title: 'Quran Time', body: '"And recite the Quran with measured recitation." (73:4)' },
   ],
   ar: [
-    { title: '📖 وقت القرآن', body: '﴿أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ﴾ (الرعد ٢٨)' },
-    { title: '📖 وقت القرآن', body: '﴿ذَٰلِكَ الْكِتَابُ لَا رَيْبَ فِيهِ هُدًى لِّلْمُتَّقِينَ﴾ (البقرة ٢)' },
-    { title: '📖 وقت القرآن', body: '﴿فَاذْكُرُونِي أَذْكُرْكُمْ﴾ (البقرة ١٥٢)' },
-    { title: '📖 وقت القرآن', body: '﴿وَنُنَزِّلُ مِنَ الْقُرْآنِ مَا هُوَ شِفَاءٌ وَرَحْمَةٌ لِّلْمُؤْمِنِينَ﴾ (الإسراء ٨٢)' },
-    { title: '📖 وقت القرآن', body: '﴿إِنَّ هَٰذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ﴾ (الإسراء ٩)' },
-    { title: '📖 وقت القرآن', body: 'خيركم من تعلّم القرآن وعلّمه — خذ لحظة للقراءة اليوم.' },
-    { title: '📖 وقت القرآن', body: '﴿وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا﴾ (المزمل ٤)' },
+    { title: 'وقت القرآن', body: '﴿أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ﴾ (الرعد ٢٨)' },
+    { title: 'وقت القرآن', body: '﴿ذَٰلِكَ الْكِتَابُ لَا رَيْبَ فِيهِ هُدًى لِّلْمُتَّقِينَ﴾ (البقرة ٢)' },
+    { title: 'وقت القرآن', body: '﴿فَاذْكُرُونِي أَذْكُرْكُمْ﴾ (البقرة ١٥٢)' },
+    { title: 'وقت القرآن', body: '﴿وَنُنَزِّلُ مِنَ الْقُرْآنِ مَا هُوَ شِفَاءٌ وَرَحْمَةٌ لِّلْمُؤْمِنِينَ﴾ (الإسراء ٨٢)' },
+    { title: 'وقت القرآن', body: '﴿إِنَّ هَٰذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ﴾ (الإسراء ٩)' },
+    { title: 'وقت القرآن', body: 'خيركم من تعلّم القرآن وعلّمه — خذ لحظة للقراءة اليوم.' },
+    { title: 'وقت القرآن', body: '﴿وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا﴾ (المزمل ٤)' },
   ],
 };
 

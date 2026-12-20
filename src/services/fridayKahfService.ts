@@ -24,11 +24,11 @@ type Lang = 'en' | 'ar';
 
 const KAHF_MESSAGES: Record<Lang, { title: string; body: string }> = {
   en: {
-    title: '🕌 It’s Friday',
+    title: 'It’s Friday',
     body: 'Whoever reads Surah Al-Kahf on Friday will have a light between the two Fridays. Tap to start reading.',
   },
   ar: {
-    title: '🕌 يوم الجمعة',
+    title: 'يوم الجمعة',
     body: 'من قرأ سورة الكهف يوم الجمعة أضاء له من النور ما بين الجمعتين — اضغط لبدء القراءة.',
   },
 };
