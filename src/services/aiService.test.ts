@@ -2,6 +2,7 @@ import { Alert } from 'react-native';
 
 import {
   askAboutAyah,
+  askWithSources,
   fetchDailyPersonalizedAyah,
   fetchShareNote,
   getAiInsight,
@@ -15,6 +16,26 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn().mockResolvedValue(null),
   setItem: jest.fn().mockResolvedValue(undefined),
   removeItem: jest.fn().mockResolvedValue(undefined),
+}));
+
+// What the reply stream hands back, set per test
+let streamChunks: string[] = [];
+jest.mock('expo/fetch', () => ({
+  fetch: jest.fn(async () => {
+    const queue = [...streamChunks];
+    return {
+      ok: true,
+      headers: { get: () => 'application/x-ndjson; charset=utf-8' },
+      body: {
+        getReader: () => ({
+          read: async () =>
+            queue.length === 0
+              ? { done: true, value: undefined }
+              : { done: false, value: Uint8Array.from(Array.from(queue.shift()!, (c) => c.charCodeAt(0))) },
+        }),
+      },
+    };
+  }),
 }));
 
 const alert = Alert.alert as jest.Mock;
@@ -70,5 +91,35 @@ describe('AI consent gate', () => {
     await expect(searchVerses('patience')).rejects.toThrow();
     await expect(searchVerses('mercy')).rejects.toThrow();
     expect(alert).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('asking with progress', () => {
+  it('reports each step and returns the answer, even when a line is split between chunks', async () => {
+    answer(1);
+    const result = { status: 'answered', answer: '\u0627', sources: [] };
+    const lines = [
+      { type: 'progress', step: 'understanding' },
+      { type: 'progress', step: 'found', quran: 3, bukhari: 1, muslim: 0, tafsir: 2 },
+      { type: 'progress', step: 'writing' },
+      { type: 'result', result },
+    ].map((event) =>
+      // The server escapes anything outside ASCII, so each byte is one character
+      `${JSON.stringify(event).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)}\n`);
+    const whole = lines.join('');
+    streamChunks = [whole.slice(0, 40), whole.slice(40, 130), whole.slice(130)];
+
+    const steps: unknown[] = [];
+    const reply = await askWithSources('q', 'en', undefined, undefined, (step) => steps.push(step));
+
+    expect(steps.map((s) => (s as { step: string }).step)).toEqual(['understanding', 'found', 'writing']);
+    expect(steps[1]).toMatchObject({ quran: 3, tafsir: 2 });
+    expect(reply).toEqual(result);
+  });
+
+  it('turns an error line into an error', async () => {
+    answer(1);
+    streamChunks = [`${JSON.stringify({ type: 'error', error: 'Failed to get an answer.' })}\n`];
+    await expect(askWithSources('q', 'en', undefined, undefined, () => undefined)).rejects.toThrow('Failed to get an answer.');
   });
 });

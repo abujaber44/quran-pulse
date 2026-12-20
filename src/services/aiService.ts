@@ -156,19 +156,36 @@ export interface AskResult {
   sources: AskSource[];
 }
 
+
+/** A step the server reports while it works on a question */
+export type AskProgress =
+  | { step: 'understanding' }
+  | { step: 'found'; quran: number; bukhari: number; muslim: number; tafsir: number }
+  | { step: 'writing' };
+
+type AskLine =
+  | ({ type: 'progress' } & AskProgress)
+  | { type: 'result'; result: AskResult }
+  | { type: 'error'; error?: string };
+
 export async function askWithSources(
   question: string,
   lang: string,
   verseKey?: string,
   signal?: AbortSignal,
+  onProgress?: (progress: AskProgress) => void,
 ): Promise<AskResult> {
   await requireAiConsent(lang);
 
-  const response = await fetch(`${AI_API_BASE}/api/ask`, {
+  // Reading a reply as it arrives needs the Expo fetch; the plain one waits for all of it
+  const send = onProgress ? (await import('expo/fetch')).fetch : fetch;
+  const response = await (send as typeof fetch)(`${AI_API_BASE}/api/ask`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     // 2: this version can name every tafsir the server may quote
-    body: JSON.stringify({ question, lang, verseKey, sourcesVersion: 2 }),
+    body: JSON.stringify({
+      question, lang, verseKey, sourcesVersion: 2, progress: onProgress ? true : undefined,
+    }),
     signal,
   });
 
@@ -177,7 +194,39 @@ export async function askWithSources(
     throw new Error((errorData as { error?: string }).error ?? `Ask failed (${response.status})`);
   }
 
-  return (await response.json()) as AskResult;
+  // A server that does not report steps answers with plain JSON
+  const streamed = (response.headers.get('content-type') ?? '').includes('ndjson');
+  if (!onProgress || !streamed || !response.body) return (await response.json()) as AskResult;
+
+  // The server escapes anything outside ASCII, so each byte is one character
+  const reader = response.body.getReader();
+  let buffered = '';
+  let result: AskResult | null = null;
+  const handle = (line: string) => {
+    if (!line.trim()) return;
+    const event = JSON.parse(line) as AskLine;
+    if (event.type === 'progress') {
+      const { type: _type, ...progress } = event;
+      onProgress(progress);
+    } else if (event.type === 'result') {
+      result = event.result;
+    } else if (event.type === 'error') {
+      throw new Error(event.error ?? 'Ask failed');
+    }
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    let text = '';
+    for (let i = 0; i < value.length; i++) text += String.fromCharCode(value[i]);
+    buffered += text;
+    const lines = buffered.split('\n');
+    buffered = lines.pop() ?? '';
+    lines.forEach(handle);
+  }
+  handle(buffered);
+  if (!result) throw new Error('Ask failed');
+  return result;
 }
 
 export async function searchVerses(

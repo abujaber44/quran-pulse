@@ -66,6 +66,18 @@ describe('answers', () => {
     expect(withThem[1]).toContain('Tafsir Ibn Kathir 2:1');
   });
 
+  it('reports each step, with how many passages came from each book', async () => {
+    const steps: unknown[] = [];
+    await answerQuestion(library, stub(reply), {
+      question: 'q', lang: 'en', onProgress: (progress) => steps.push(progress),
+    });
+    expect(steps).toEqual([
+      { step: 'understanding' },
+      { step: 'found', quran: 1, bukhari: 1, muslim: 0, tafsir: 0 },
+      { step: 'writing' },
+    ]);
+  });
+
   it('passes earlier turns on without their numbers or source list', async () => {
     const seen: string[] = [];
     await answerQuestion(library, stub(reply, seen), {

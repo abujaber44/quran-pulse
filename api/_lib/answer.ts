@@ -52,6 +52,12 @@ const ANSWER_SCHEMA = object({
   citations: { type: 'array', items: object({ passage: STRING, quote: STRING }) },
 });
 
+/** What a request is doing now, for an app that asked to follow along. */
+export type AnswerProgress =
+  | { step: 'understanding' }
+  | { step: 'found'; quran: number; bukhari: number; muslim: number; tafsir: number }
+  | { step: 'writing' };
+
 export interface AnswerSource {
   n: number;
   id: string;
@@ -172,9 +178,10 @@ export async function answerQuestion(
     tafsir?: boolean;
     history?: ChatMessage[];
     tafsirDir?: string;
+    onProgress?: (progress: AnswerProgress) => void;
   },
 ): Promise<AskResult> {
-  const { question, lang, verseKey, tafsir, history = [], tafsirDir } = input;
+  const { question, lang, verseKey, tafsir, history = [], tafsirDir, onProgress } = input;
   const declined: AskResult = { status: 'declined', answer: '', sources: [] };
   const verse = verseKey ? versePassages(library, verseKey) : [];
   const earlier = history.length ? `Earlier in this conversation:\n${recap(history)}\n\nNow asked: ` : '';
@@ -182,13 +189,13 @@ export async function answerQuestion(
     ? `${earlier}${question}\n(The question is about verse ${verseKey}: ${verse[0]?.text ?? ''})`
     : `${earlier}${question}`;
 
+  onProgress?.({ step: 'understanding' });
   const rewritten = await call({ system: REWRITE, content: about, schema: TERMS_SCHEMA, effort: 'low' });
   if (rewritten === null) return declined;
   const terms = ((JSON.parse(rewritten) as { terms: string[] }).terms ?? []).slice(0, 6);
 
-  const passages = new Map<string, Passage>();
   const long = verseKey && tafsir ? tafsirPassages(verseKey, terms, tafsirDir) : [];
-  return answerFrom([...verse, ...long, ...retrieve(library, terms)], call, { system: ANSWER, question: about, lang });
+  return answerFrom([...verse, ...long, ...retrieve(library, terms)], call, { system: ANSWER, question: about, lang, onProgress });
 }
 
 /**
@@ -199,8 +206,8 @@ export async function answerQuestion(
 export async function answerFrom(
   found: Passage[],
   call: ModelCall,
-  { system, question, lang, keepUncited = false }:
-    { system: string; question: string; lang: 'en' | 'ar'; keepUncited?: boolean },
+  { system, question, lang, keepUncited = false, onProgress }:
+    { system: string; question: string; lang: 'en' | 'ar'; keepUncited?: boolean; onProgress?: (progress: AnswerProgress) => void },
 ): Promise<AskResult> {
   const declined: AskResult = { status: 'declined', answer: '', sources: [] };
   const passages = new Map<string, Passage>();
@@ -208,10 +215,20 @@ export async function answerFrom(
     .filter((p, i, list) => list.findIndex((q) => q.id === p.id) === i)
     .forEach((p, i) => passages.set(`P${i + 1}`, p));
 
+  const from = (match: (source: string) => boolean) => [...passages.values()].filter((p) => match(p.source)).length;
+  onProgress?.({
+    step: 'found',
+    quran: from((s) => s === 'quran'),
+    bukhari: from((s) => s === 'Bukhari.Sahih'),
+    muslim: from((s) => s === 'Muslim.Sahih'),
+    tafsir: from((s) => s !== 'quran' && s !== 'Bukhari.Sahih' && s !== 'Muslim.Sahih'),
+  });
+
   const listing = [...passages]
     .map(([key, p]) => `[${key}] ${NAMES[p.source]?.en ?? p.source}${p.sura ? ` ${p.sura}:${p.aya}` : ''}${p.extra === 'nearby' ? ' (nearby)' : ''}\n${p.text.slice(0, MAX_CHARS)}`)
     .join('\n\n');
   const language = lang === 'ar' ? 'Arabic' : 'English';
+  onProgress?.({ step: 'writing' });
   const raw = await call({
     system,
     content: `<passages>\n${listing || '(nothing found)'}\n</passages>\n\nQuestion: ${question}\n\nAnswer in ${language}.`,

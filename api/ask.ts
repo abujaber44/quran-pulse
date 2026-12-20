@@ -21,6 +21,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0] ?? 'unknown';
   if (overDailyLimit(ip)) return res.status(429).json({ error: 'Daily question limit reached. Please try again tomorrow.' });
 
+  // An app that asks to follow along gets one line of JSON per step, then the answer.
+  // Characters outside ASCII are escaped, so the stream can be read byte by byte.
+  const follow = body.progress === true;
+  const send = (event: Record<string, unknown>) =>
+    res.write(JSON.stringify(event).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`) + '\n');
+  if (follow) {
+    res.status(200);
+    res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('X-Accel-Buffering', 'no');
+  }
+
   try {
     const result = await answerQuestion(library, modelCall(ANSWER_MODEL), {
       question,
@@ -28,10 +40,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       verseKey: /^\d{1,3}:\d{1,3}$/.test(verseKey) ? verseKey : undefined,
       // Older app versions would label the long tafsirs as Sahih Muslim
       tafsir: body.sourcesVersion === 2,
+      onProgress: follow ? (progress) => send({ type: 'progress', ...progress }) : undefined,
     });
+    if (follow) {
+      send({ type: 'result', result });
+      return res.end();
+    }
     return res.status(200).json(result);
   } catch (error) {
     console.error('Ask failed:', error);
+    if (follow) {
+      send({ type: 'error', error: 'Failed to get an answer. Please try again.' });
+      return res.end();
+    }
     return res.status(500).json({ error: 'Failed to get an answer. Please try again.' });
   }
 }
