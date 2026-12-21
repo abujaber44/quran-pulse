@@ -190,7 +190,8 @@ export async function askWithSources(
   const send = onProgress ? (await import('expo/fetch')).fetch : fetch;
   const response = await (send as typeof fetch)(`${AI_API_BASE}/api/ask`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    // Asked for uncompressed: Android's decoders hold back small chunks, so steps would arrive all at the end
+    headers: onProgress ? { 'Content-Type': 'application/json', 'Accept-Encoding': 'identity' } : { 'Content-Type': 'application/json' },
     // 2: this version can name every tafsir the server may quote
     body: JSON.stringify({
       question, lang, verseKey, sourcesVersion: 2, progress: onProgress ? true : undefined,

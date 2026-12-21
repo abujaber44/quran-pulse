@@ -50,6 +50,17 @@ export default function AskChat({ verseKey: openedWith, nonce, surahs, onOpenVer
   const { t, lang } = useLanguage();
   const { settings } = useSettings();
   const insets = useSafeAreaInsets();
+  // Android: the keyboard covers the navigation bar, so its space must not be kept as padding
+  const [keyboardUp, setKeyboardUp] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardUp(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardUp(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   // Inside the tab bar the bar itself keeps clear of the screen edge
   const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
@@ -287,7 +298,8 @@ export default function AskChat({ verseKey: openedWith, nonce, surahs, onOpenVer
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      // Android draws behind the keyboard too (edge to edge), so it has to lift the bar itself
+      behavior="padding"
       keyboardVerticalOffset={headerHeight}
     >
       <View style={styles.bar}>
@@ -408,7 +420,7 @@ export default function AskChat({ verseKey: openedWith, nonce, surahs, onOpenVer
       </ScrollView>
 
       {!showPast && (
-        <View style={[styles.composer, { paddingBottom: inTabs ? 10 : insets.bottom + 10 }]}>
+        <View style={[styles.composer, { paddingBottom: inTabs || keyboardUp ? 10 : insets.bottom + 10 }]}>
           {verseKey && (
             <TouchableOpacity style={styles.verseTag} onPress={() => setVerseKey(undefined)} accessibilityRole="button">
               <Text style={styles.verseTagText}>{t.askAboutVerse} {verseKey}</Text>
