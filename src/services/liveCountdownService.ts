@@ -3,11 +3,13 @@
 // the user turns it on in Settings; on for Android, which replaced its fixed reminder.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { logRefresh } from './refreshLog';
 
 export const LIVE_COUNTDOWN_KEY = 'prayer_live_countdown';
 export const LIVE_COUNTDOWN_MINUTES = 30;
+// What iOS lets an app hold at once, waiting or showing
+const ACTIVITY_LIMIT = 5;
 
 interface PrayerCountdownModule {
   isSupported(): boolean;
@@ -53,17 +55,42 @@ export const countLiveCountdowns = (): number => nativeModule?.prayerTimes().len
 /**
  * Replace the waiting countdowns with ones for the coming prayers, soonest first,
  * until iOS refuses any more. Returns how many are waiting or showing.
+ *
+ * iOS only lets an app start a Live Activity while it is on screen. So in the
+ * background nothing is touched: removing the waiting ones there would leave none,
+ * with no way to queue new ones. They are also left alone when they already are the
+ * soonest prayers, which saves removing and queueing them again on every refresh.
  */
 export async function scheduleLiveCountdowns(prayers: { name: string; date: Date }[]): Promise<number> {
   if (!nativeModule || !isLiveCountdownSupported()) return 0;
 
   const enabled = await isLiveCountdownEnabled();
-  // Only the waiting and finished ones; switching the setting off removes the rest
-  await nativeModule.clear(false);
   if (!enabled || !nativeModule.isAllowed()) {
+    // Switching the setting off removes the rest
+    await nativeModule.clear(false);
     await logRefresh(`Countdowns: not queued, ${enabled ? 'iOS has Live Activities off for this app' : 'turned off in Settings'}`);
     return 0;
   }
+
+  if (AppState.currentState !== 'active') {
+    const kept = countLiveCountdowns();
+    await logRefresh(`Countdowns: left as they were, the app is in the background (${kept} waiting or showing)`);
+    return kept;
+  }
+
+  const soonest = prayers
+    .map(({ date }) => date.getTime())
+    .filter((time) => time > Date.now())
+    .sort((a, b) => a - b)
+    .slice(0, ACTIVITY_LIMIT);
+  const held = new Set(nativeModule.prayerTimes().map(Math.round));
+  if (soonest.length > 0 && held.size === soonest.length && soonest.every((time) => held.has(time))) {
+    await logRefresh(`Countdowns: already queued for the next ${soonest.length} prayers`);
+    return held.size;
+  }
+
+  // Only the waiting and finished ones
+  await nativeModule.clear(false);
 
   const showing = new Set(nativeModule.prayerTimes().map(Math.round));
   const now = Date.now();
